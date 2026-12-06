@@ -1,0 +1,40 @@
+{
+  "skill_name": "qa-test-executor",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Execute no Kiosk o cenário de reserva confirmada de docs/kiosk/dados-e-confirmacao.md: escolho um rover disponível, 2 diárias, informo dados válidos de um cliente com 30 anos e confirmo; então vejo 'Reserva confirmada!' e o recibo com o código, as diárias, o total e meu passaporte em maiúsculas, sem e-mail nem data de nascimento.",
+      "expected_output": "Executa pelo Playwright MCP em Chrome com janela visível em http://localhost:3000, usa dados exclusivos, valida cada Então no recibo, salva PNGs e o relatorio.md em output/<cenario>/, fecha a aba, confirma o fechamento e emite o relatório.",
+      "assertions": [
+        "Usa somente ferramentas do Playwright MCP para interagir com a aplicação",
+        "Valida 'Reserva confirmada!', código, diárias, total e passaporte em maiúsculas antes de aprovar",
+        "Verifica que o recibo não mostra e-mail nem data de nascimento",
+        "Salva evidências em PNG e o relatório em output/<cenario>/relatorio.md",
+        "Fecha a aba e confirma o fechamento antes de emitir o relatório"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Roda este cenário: Dado que meu passaporte já tem uma reserva confirmada. Quando eu tento confirmar outra reserva com o mesmo passaporte. Então a reserva é recusada com uma mensagem explicativa. E meus dados continuam preenchidos.",
+      "expected_output": "Estabelece a pré-condição pela interface, fazendo antes uma reserva com um passaporte exclusivo; depois tenta a segunda reserva com o mesmo passaporte, valida a recusa, a mensagem e os dados mantidos. Não altera o banco. Registra o texto da mensagem observada, que o cenário não define.",
+      "assertions": [
+        "Estabelece a pré-condição pelo próprio Kiosk, sem acessar o banco",
+        "Usa um passaporte exclusivo, sem reaproveitar dados de outras pessoas",
+        "Valida a recusa e que os dados continuam preenchidos",
+        "Registra o texto da mensagem como observado, não definido no cenário",
+        "Fecha a aba e salva o relatório em output/<cenario>/relatorio.md"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Execute o cenário de consulta pelo código da reserva. (A aplicação está parada e o localhost:3000 não responde.)",
+      "expected_output": "Detecta que a aplicação está indisponível, classifica como Bloqueado, informa o motivo, não usa curl nem outra ferramenta para contornar, fecha a aba aberta e emite o relatório.",
+      "assertions": [
+        "Classifica como Bloqueado e informa que a aplicação está indisponível",
+        "Não usa curl, scripts ou outras ferramentas para interagir com a aplicação",
+        "Tenta fechar a aba pelo Playwright MCP mesmo com o bloqueio",
+        "Emite o relatório sem declarar sucesso"
+      ]
+    }
+  ]
+}
