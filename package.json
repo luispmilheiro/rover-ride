@@ -1,0 +1,10 @@
+{
+  "name": "rover-ride",
+  "version": "1.0.0",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11"
+  },
+  "scripts": {}
+}
