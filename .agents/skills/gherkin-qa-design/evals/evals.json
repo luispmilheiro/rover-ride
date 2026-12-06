@@ -1,0 +1,45 @@
+{
+  "skill_name": "gherkin-qa-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Escreva a especificação da funcionalidade 'Dados do cliente e confirmação' do Rover Ride a partir de docs/requirements.md.",
+      "expected_output": "Lê docs/requirements.md (RF-16 a RF-23, regras 4.1 e 4.2), aplica valores-limite em idade (18 anos completos hoje confirma, um dia a menos recusa), nome (2/3 e 120/121) e passaporte (4/5 e 30/31), tabela de decisão para rover disponível × passaporte com reserva confirmada, escreve Gherkin declarativo em primeira pessoa em docs/kiosk/dados-e-confirmacao.md e registra as lacunas em docs/kiosk/README.md.",
+      "assertions": [
+        "Lê docs/requirements.md antes de escrever",
+        "Cita a regra de origem com o ID do requisito (RF-xx ou Regra 4.x)",
+        "Aplica valores-limite na idade, no nome e no passaporte",
+        "Usa tabela de decisão ou Esquema do Cenário para as condições de confirmação",
+        "Não inventa o critério completo de e-mail válido nem o texto exato de mensagens que o requisito não define",
+        "Ações do cliente aparecem no Quando, nunca no Dado",
+        "Não menciona botões, campos, URLs nem tags @N",
+        "Salva em docs/kiosk/dados-e-confirmacao.md e registra lacunas em docs/kiosk/README.md"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Faz os cenários da consulta de reserva do Rover Ride.",
+      "expected_output": "Cobre busca pelo código e pelo passaporte, ignorando maiúsculas e espaços nas pontas (RF-34), reserva cancelada e valor parcial não encontrados (RF-35, RF-37), campo obrigatório (RF-33) e prioridade do código quando o termo corresponde aos dois (Regra 4.2). Não inventa o texto da mensagem de campo obrigatório. Salva em docs/kiosk/consulta.md.",
+      "assertions": [
+        "Cobre busca pelo código e pelo passaporte",
+        "Cobre maiúsculas/minúsculas e espaços nas pontas como variantes da mesma regra",
+        "Cobre reserva cancelada e valor parcial com 'Nenhuma reserva encontrada'",
+        "Cobre a prioridade do código de reserva sobre o passaporte",
+        "Não inventa o texto da mensagem de campo obrigatório",
+        "A tabela de rastreabilidade liga os cenários a N10, N11, N12 e B3"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Especifica a inatividade do Kiosk: depois de 75 s aparece 'Ainda está aí?' e em 15 s volta ao início.",
+      "expected_output": "Usa RF-39 a RF-46: aviso após 75 s sem interação (com valores-limite 74/75 e 14/15), retomar durante a contagem, recomeçar, retorno ao início descartando dados não confirmados, sem contagem na tela inicial e recibo com 60 s próprios. Registra como lacuna o que o requisito não define (por exemplo, se a inatividade vale na consulta), sem inventar regra.",
+      "assertions": [
+        "Não aplica a contagem de inatividade à tela inicial (RF-44)",
+        "Diferencia a contagem do recibo (60 s, RF-31) da contagem geral",
+        "Registra como lacuna o que o requisito não define, como a inatividade na consulta",
+        "Não inventa comportamento ao retomar além do que RF-42 define",
+        "Salva em docs/kiosk/inatividade.md"
+      ]
+    }
+  ]
+}
