@@ -10,8 +10,7 @@ interface Database {
 
 let instance: Kysely<Database> | undefined
 
-// The connection is created on the first query, not on import: `npx playwright test --list`
-// must load the suite even where DATABASE_URL is not set.
+// Created on first use, so the suite can be listed without DATABASE_URL.
 export function db(): Kysely<Database> {
     if (!instance) {
         const connectionString = process.env.DATABASE_URL
@@ -70,8 +69,7 @@ export async function insertOrder(order: Order) {
         .execute()
 }
 
-// Only the passport's reservations on the given test rovers: a reservation of the same
-// passport on any other rover was not created by the suite and is never deleted.
+// Deletes the passport's orders on the given rovers only.
 export async function deleteOrdersByPassport(passport: string, roverCodes: string[]) {
     await db()
         .deleteFrom('orders')

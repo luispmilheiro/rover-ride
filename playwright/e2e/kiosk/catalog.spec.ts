@@ -1,9 +1,9 @@
 import { test, expect } from '../../support'
 import { faker } from '@faker-js/faker'
 
-import { Customer, Rover } from '../../support/types'
+import { Customer } from '../../support/types'
 import { cleanAndInsertRover, cleanRover, insertOrder, insertRover } from '../../support/db'
-import { birthDateForAge } from '../../support/helpers'
+import { birthDateForAge, testRover } from '../../support/helpers'
 
 // Seed rovers in the expected catalog order: daily rate ascending, ties by rover code.
 const seedModelsInOrder = [
@@ -19,20 +19,6 @@ const seedModelsInOrder = [
   'Atlas XL',     // RVR-014, USD 70.00
 ]
 
-function testRover(code: string, model: string, dailyRate: number): Rover {
-  return {
-    code,
-    model,
-    seats: 2,
-    rangeKm: 100,
-    maxSpeedKmh: 20,
-    pressurized: false,
-    dailyRate,
-    description: 'Rover de teste da suíte automatizada.',
-    features: [],
-  }
-}
-
 function testCustomer(): Customer {
   return {
     name: faker.person.fullName(),
@@ -43,7 +29,7 @@ function testCustomer(): Customer {
 }
 
 test('Ver todos os rovers em ordem crescente de diária @N01', async ({ app }) => {
-  // Arrange: the seed has rovers with daily rates of USD 50.00 (Tycho XR), 60.00 (Orion) and 70.00 (Atlas XL)
+  // Arrange: seed data only
 
   // Act
   await app.kiosk.catalogPage.go()
@@ -62,8 +48,7 @@ test('Ver todos os rovers em ordem crescente de diária @N01', async ({ app }) =
 })
 
 test('Desempatar pelo código do rover quando a diária é igual @N01', async ({ app }) => {
-  // Arrange: RVR-031 is inserted first and its model sorts first alphabetically,
-  // so only the tie-break by code puts RVR-030 ahead.
+  // Arrange: RVR-031 is inserted first and sorts first by model, so only the tie-break by code puts RVR-030 ahead
   const rover031 = testRover('RVR-031', 'Rover Teste N01 A', 58.00)
   const rover030 = testRover('RVR-030', 'Rover Teste N01 Z', 58.00)
 
@@ -125,7 +110,7 @@ test('O rover fica indisponível depois da minha reserva @N05', async ({ app }) 
   try {
     await cleanAndInsertRover(rover)
 
-    // Dado que eu confirmei a reserva de um rover (pela tela)
+    // Booking confirmed through the UI
     await app.kiosk.homePage.go()
     await app.kiosk.homePage.startRental()
     await app.kiosk.catalogPage.selectRover(rover.model)

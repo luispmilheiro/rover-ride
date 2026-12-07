@@ -1,5 +1,7 @@
 import { Page, Locator } from '@playwright/test'
 
+import { waitForApp } from '../../helpers'
+
 export class CatalogPage {
     readonly page: Page
     readonly title: Locator
@@ -17,6 +19,7 @@ export class CatalogPage {
 
     async go() {
         await this.page.goto('/rovers')
+        await waitForApp(this.page)
     }
 
     roverTile(model: string): Locator {

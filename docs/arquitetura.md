@@ -96,8 +96,8 @@ Os specs importam `{ test, expect }` de `../../support` e consomem `app.kiosk.*`
 - Uma classe por tela ou componente, com locators `readonly` no construtor.
 - Elemento que depende de dado vira método que devolve `Locator`: `roverTile(model)`, `dayOption(days)`, `receiptText(text)`.
 - Métodos são ações do cliente: `go()`, `startRental()`, `selectRover(model)`, `chooseDays(n)`, `fillCustomer(customer)`, `confirm()`, `search(term)`, `finish()`.
-- `goto` com caminho relativo: o `baseURL` decide o ambiente.
-- Sem asserções nem dados de teste no Page Object.
+- `goto` com caminho relativo: o `baseURL` decide o ambiente. Todo `go()` termina com `waitForApp` (decisão 11).
+- Sem asserções de resultado nem dados de teste no Page Object; a única espera é o `waitForApp` do `go()` (decisão 11).
 - O recibo da confirmação e o da consulta são o mesmo componente na tela (mesmos identificadores, título "Reserva confirmada!" ou "Sua reserva"), por isso um só `ReceiptPage`.
 
 ### 3.3. Massa de teste (`playwright/support/db.ts`)
@@ -116,10 +116,12 @@ Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pas
 
 | Função | Uso |
 |---|---|
+| `testRover(code, model, dailyRate = 60)` | Rover de um teste, com o código fixo da spec (decisão 2); o resto dos campos é fixo |
 | `birthDateForAge(age)` | Data de nascimento (AAAA-MM-DD) de quem completa `age` anos hoje, com "hoje" em UTC (ver decisão 5) |
 | `addDays(isoDate, days)` | Desloca uma data; usado para "completa 18 anos amanhã" |
 | `toDisplayDate(isoDate)` | AAAA-MM-DD → DD/MM/AAAA, o formato do campo e do recibo (RF-18) |
 | `passSeconds(page, seconds)` | Pausa o relógio falso do navegador e o avança de 1 em 1 segundo (ver decisão 6) |
+| `waitForApp(page)` | Espera o app assumir a página aberta pelo `goto` (ver decisão 11) |
 
 ### 3.5. Specs (`playwright/e2e/kiosk/`)
 
@@ -196,7 +198,7 @@ O comportamento observado com o relógio do navegador controlado:
 - O navegador valida a idade com a data em **UTC**: às 23:30 de 06/12 (-03), que já é 07/12 em UTC, aceita quem completa 18 anos em 07/12.
 - O servidor valida de novo, com o próprio relógio, e recusa com outra mensagem ("O piloto precisa ter 18 anos ou mais na data da reserva."). A função `create_order` do banco, lida sem alteração, também calcula a data da reserva em UTC: `(now() at time zone 'utc')::date`.
 
-`birthDateForAge` calcula "hoje" em UTC, a mesma referência do navegador e do servidor, e não depende do fuso de quem roda a suíte (máquina local ou CI). O fuso de referência da regra segue em aberto no requisito (pendência P1 do [`docs/kiosk/README.md`](./kiosk/README.md)).
+`birthDateForAge` calcula "hoje" em UTC, a mesma referência do navegador e do servidor, usando só os componentes UTC da data, e por isso não depende do fuso de quem roda a suíte (máquina local ou CI). Trocar o ano na hora local erraria por um dia onde o fuso tinha horário de verão no ano de nascimento e não tem hoje (no Brasil, entre 21:00 e 22:00, de outubro a fevereiro). Em 29/02, quando o ano de nascimento não é bissexto, a função usa 28/02: ninguém completa a idade exatamente nesse dia, e 01/03 é quem completa amanhã. O fuso de referência da regra segue em aberto no requisito (pendência P1 do [`docs/kiosk/README.md`](./kiosk/README.md)).
 
 ### 6. Relógio controlado (B1, B2)
 
@@ -250,6 +252,14 @@ Os textos exatos não estão definidos nos requisitos (pendência P4). Os testes
 | Passaporte com reserva confirmada | "Este passaporte já possui uma locação." |
 | Rover reservado por outra pessoa | "Este rover está indisponível." |
 | Consulta sem termo | "Informe o passaporte ou o código da reserva" |
+
+### 11. Agir só depois de o app assumir a página
+
+O Kiosk chega do servidor já desenhado: links, botões e campos aparecem antes de o código do app ser ligado a eles. Um teste que age nesse intervalo não testa o app. O link vira um carregamento completo da página, e os campos preenchidos são apagados quando o app assume o formulário. Contra a Vercel, uma execução falhou assim no N06: o recibo não veio, e os quatro campos estavam vazios na hora de confirmar. O trace mostrava os carregamentos completos.
+
+Por isso todo `go()` dos Page Objects termina com `waitForApp`. Ele espera até todos os links, botões e campos da página estarem ligados ao React (a chave `__reactProps` que o React põe em cada elemento). A partir daí, as navegações acontecem dentro do app, que já está ativo. A espera é feita pelo lado do Node (`expect.poll`), e não pelo navegador, para funcionar também com o relógio controlado (decisão 6). O framework do app também apaga `window.$_TSR` ao carregar, mas isso acontece uns 10 ms antes de o React terminar, e por isso esse sinal não basta.
+
+Contraprova: um teste provisório atrasou os arquivos das rotas, que o app baixa depois do `load`. Sem a espera, ele reproduziu a falha (carregamentos completos, campos vazios, `days=1`). Com a espera, passou localmente e contra a Vercel. O teste provisório foi apagado.
 
 ---
 

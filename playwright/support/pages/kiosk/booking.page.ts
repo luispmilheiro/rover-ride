@@ -22,10 +22,7 @@ export class BookingPage {
         this.orderError = page.getByTestId('order-error')
     }
 
-    /**
-     * Fills the customer data. `birthDate` in AAAA-MM-DD is typed as DD/MM/AAAA;
-     * any other text (e.g. an impossible date like 31/02/1990) is typed as is.
-     */
+    /** Fills the form. A YYYY-MM-DD birth date is typed as DD/MM/YYYY; any other value as is. */
     async fillCustomer(customer: Customer) {
         await this.nameInput.fill(customer.name)
         await this.emailInput.fill(customer.email)

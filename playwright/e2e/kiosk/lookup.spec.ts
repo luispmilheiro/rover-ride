@@ -3,25 +3,10 @@ import { faker } from '@faker-js/faker'
 
 import { Order, OrderStatus, Rover } from '../../support/types'
 import { cleanAndInsertRover, cleanRover, insertOrder } from '../../support/db'
-import { birthDateForAge } from '../../support/helpers'
+import { birthDateForAge, testRover } from '../../support/helpers'
 
-// The values in docs/kiosk/consulta.md ("LR-7D2X5Q", "AB12345", "LR-1A2B3C", "CD67890") are examples of
-// each class. Every test generates its own code and passport, keeping the class of the example
-// (code or passport, lower case, spaces at the ends, part of the value), so tests never collide.
-
-function testRover(code: string, model: string): Rover {
-  return {
-    code,
-    model,
-    seats: 2,
-    rangeKm: 100,
-    maxSpeedKmh: 20,
-    pressurized: false,
-    dailyRate: 60.00,
-    description: 'Rover de teste da suíte automatizada.',
-    features: [],
-  }
-}
+// Each test generates its own reservation code and passport, keeping the class of the
+// example in docs/kiosk/consulta.md (exact, lower case, padded with spaces or partial).
 
 function newReservationCode() {
   return `LR-${faker.string.alphanumeric({ length: 6, casing: 'upper' })}`
@@ -47,7 +32,7 @@ function reservation(roverId: string, rover: Rover, status: OrderStatus, overrid
   }
 }
 
-// Contexto: "Dado que existe uma reserva confirmada" (code and passport of this test).
+// Inserts a confirmed reservation with a new code and passport.
 async function insertConfirmedReservation(rover: Rover): Promise<{ roverId: string, confirmed: Order }> {
   const roverId = await cleanAndInsertRover(rover)
   const confirmed = reservation(roverId, rover, 'confirmed')
@@ -101,7 +86,7 @@ test('Ver o recibo da reserva com o título "Sua reserva" @N10', async ({ app })
     // Assert
     await expect(app.kiosk.receiptPage.lookupTitle).toBeVisible()
 
-    // Same receipt content shown on confirmation (RF-26 to RF-29)
+    // Same content as the confirmation receipt (RF-26 to RF-29)
     await expect(app.kiosk.receiptPage.createdAt).toHaveText(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)
     await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
     await expect(app.kiosk.receiptPage.roverModel).toHaveText(rover.model)
@@ -119,7 +104,7 @@ test('Ver o recibo da reserva com o título "Sua reserva" @N10', async ({ app })
 })
 
 test('Dar prioridade ao código quando o termo corresponde a um código e a um passaporte @B3', async ({ app }) => {
-  // Arrange: another confirmed reservation whose passport is the code of the Contexto reservation
+  // Arrange: a second reservation whose passport equals the first reservation's code
   const rover = testRover('RVR-531', 'Rover Teste B3 A')
   const otherRover = testRover('RVR-532', 'Rover Teste B3 B')
 
@@ -173,7 +158,7 @@ const notFoundExamples: { term: string, kind: string, code: string, build: (data
 
 for (const example of notFoundExamples) {
   test(`Não encontrar reserva cancelada, inexistente ou com valor parcial | ${example.term} (${example.kind}) @N11`, async ({ app }) => {
-    // Arrange: Contexto (confirmed reservation) + a cancelled reservation of another passport
+    // Arrange: a confirmed reservation and a cancelled one with another passport
     const rover = testRover(example.code, `Rover Teste N11 ${example.code}`)
 
     try {
@@ -214,7 +199,7 @@ for (const example of emptyExamples) {
 
       // Assert
       await expect(app.kiosk.lookupPage.message).toHaveText('Informe o passaporte ou o código da reserva')
-      // A search that runs puts the term in the URL (/lookup?reservation_code=...): none must happen
+      // A submitted search adds the term to the URL (/lookup?reservation_code=...)
       await expect(app.kiosk.lookupPage.page).toHaveURL(/\/lookup$/)
     } finally {
       await cleanRover(rover)

@@ -4,23 +4,9 @@ import { Page } from '@playwright/test'
 
 import { Customer, Rover } from '../../support/types'
 import { cleanAndInsertRover, cleanRover } from '../../support/db'
-import { birthDateForAge, passSeconds } from '../../support/helpers'
+import { birthDateForAge, passSeconds, testRover } from '../../support/helpers'
 
-// The browser clock is controlled with page.clock: no test waits 75 or 90 real seconds.
-
-function testRover(code: string, model: string): Rover {
-  return {
-    code,
-    model,
-    seats: 2,
-    rangeKm: 100,
-    maxSpeedKmh: 20,
-    pressurized: false,
-    dailyRate: 60.00,
-    description: 'Rover de teste da suíte automatizada.',
-    features: [],
-  }
-}
+// The browser clock is controlled with page.clock; no test waits in real time.
 
 function validCustomer(): Customer {
   return {
@@ -31,7 +17,7 @@ function validCustomer(): Customer {
   }
 }
 
-// "Dado que estou informando meus dados da reserva": rover chosen, typing in the form.
+// Opens the booking form for the rover with the browser clock installed.
 async function startFillingData(app: App, page: Page, rover: Rover) {
   await cleanAndInsertRover(rover)
   await page.clock.install()
@@ -85,8 +71,7 @@ test('Recomeçar a contagem quando eu interajo com o totem @B1', async ({ app, p
     await app.kiosk.bookingPage.emailInput.pressSequentially(customer.email)
     await passSeconds(page, 74)
 
-    // Assert: still on the form being filled (without the restart, 134 s without interaction
-    // would have ended the session and the question would also be gone)
+    // Assert: 134 s have passed in total; without the reset the session would have ended
     await expect(app.kiosk.bookingPage.emailInput).toHaveValue(customer.email)
     await expect(app.kiosk.idleDialog.dialog).toHaveCount(0)
   } finally {
@@ -103,7 +88,7 @@ const noAnswerExamples = [
 
 for (const example of noAnswerExamples) {
   test(`Voltar ao início e descartar os dados sem resposta à pergunta | ${example.seconds} segundos @B1`, async ({ app, page }) => {
-    // Arrange: rover chosen, data filled and not confirmed, the question is on screen
+    // Arrange: data filled, not confirmed, inactivity question on screen
     const rover = testRover(example.code, `Rover Teste B1 ${example.code}`)
 
     try {

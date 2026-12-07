@@ -48,7 +48,7 @@ Page Object novo entra no grupo `kiosk` de `createApp`, como no Lunar Pass (`app
 - Classe exportada, construtor com `page: Page`, locators `readonly` no construtor.
 - Elemento que depende de dado vira método que devolve `Locator`, por exemplo `roverCard(model: string)`.
 - Métodos são ações do cliente: `go()`, `selectRover(model)`, `chooseDays(2)`, `fillCustomer(customer)`, `confirm()`, `search(term)`.
-- `goto` com **caminho relativo** (`await this.page.goto('/')`): o `baseURL` decide o ambiente.
+- `goto` com **caminho relativo** (`await this.page.goto('/')`): o `baseURL` decide o ambiente. Todo `go()` termina com `await waitForApp(this.page)` de `helpers.ts` (por quê: `docs/arquitetura.md`, decisão 11).
 - Data de nascimento: o Page Object recebe a data (`Date` ou `AAAA-MM-DD`) e formata para o campo com o helper de `helpers.ts`.
 - Sem dados de teste nem credenciais no Page Object.
 - Sem `waitForTimeout`. Sem asserções de resultado no Page Object (o `Então` fica no spec).

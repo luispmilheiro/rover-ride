@@ -1,5 +1,7 @@
 import { Page, Locator } from '@playwright/test'
 
+import { waitForApp } from '../../helpers'
+
 export class LookupPage {
     readonly page: Page
     readonly queryInput: Locator
@@ -15,6 +17,7 @@ export class LookupPage {
 
     async go() {
         await this.page.goto('/lookup')
+        await waitForApp(this.page)
     }
 
     async search(term: string) {

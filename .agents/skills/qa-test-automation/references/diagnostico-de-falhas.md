@@ -24,7 +24,7 @@ Instabilidade: `--repeat-each=5 --workers=1` no mesmo recorte. Depois, rode o ar
 | Causa | Sinais típicos | O que fazer |
 |---|---|---|
 | **Locator** | Elemento não encontrado; strict mode (mais de um); texto ou papel mudou | Corrija o locator no Page Object, pela ordem de `descoberta-de-tela.md` |
-| **Sincronização** | Passa às vezes; age antes da tela carregar | Espere estado visível. Nunca `waitForTimeout` |
+| **Sincronização** | Passa às vezes; age antes da tela carregar; campos vazios ao confirmar ou página inteira recarregada no trace (mais na Vercel) | Espere estado visível; o `go()` do Page Object termina com `waitForApp` (`docs/arquitetura.md`, decisão 11). Nunca `waitForTimeout` |
 | **Relógio** | B1/B2 não mostram o aviso; contagem não termina | `clock.install()` antes do `goto`? O tempo avança com `passSeconds` de `helpers.ts` (ver `docs/arquitetura.md`)? |
 | **Dados** | `duplicate key`; rover já indisponível; passaporte já tem reserva; catálogo com rover de outro teste | Dados exclusivos por teste; `cleanRover` / `cleanAndInsertRover` antes de agir; apagar `orders` antes de `rovers` |
 | **Idade/data** | N06 falha só em certos horários ou datas | Conferir se `birthDateForAge` usa a mesma referência de "hoje" que o app (`docs/arquitetura.md`) antes de mexer no teste |

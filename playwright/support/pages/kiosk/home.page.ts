@@ -1,5 +1,7 @@
 import { Page, Locator } from '@playwright/test'
 
+import { waitForApp } from '../../helpers'
+
 export class HomePage {
     readonly page: Page
     readonly rentButton: Locator
@@ -11,6 +13,7 @@ export class HomePage {
 
     async go() {
         await this.page.goto('/')
+        await waitForApp(this.page)
     }
 
     async startRental() {

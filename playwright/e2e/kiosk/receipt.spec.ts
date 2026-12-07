@@ -1,31 +1,15 @@
 import { test, expect } from '../../support'
 import { faker } from '@faker-js/faker'
 
-import { Customer, Rover } from '../../support/types'
+import { Customer } from '../../support/types'
 import { cleanAndInsertRover, cleanRover, deleteOrdersByPassport } from '../../support/db'
-import { birthDateForAge, passSeconds, toDisplayDate } from '../../support/helpers'
+import { birthDateForAge, passSeconds, testRover, toDisplayDate } from '../../support/helpers'
 
-// Every test in this file uses the passport fixed by the Contexto ("ab12345"), which can have
-// only one confirmed reservation at a time: run them in order, in the same worker.
+// Every test uses the scenario's passport (AB12345), which allows one confirmed reservation at a time.
 test.describe.configure({ mode: 'default' })
 
-// Rovers of this file. Before acting, each test deletes only the reservations of "ab12345" on
-// these rovers; a reservation of that passport on any other rover is not the suite's and stays.
+// Before acting, each test deletes that passport's orders on these rovers only.
 const fileRoverCodes = ['RVR-301', 'RVR-302', 'RVR-303', 'RVR-304']
-
-function testRover(code: string, model: string): Rover {
-  return {
-    code,
-    model,
-    seats: 2,
-    rangeKm: 100,
-    maxSpeedKmh: 20,
-    pressurized: false,
-    dailyRate: 60.00,
-    description: 'Rover de teste da suíte automatizada.',
-    features: [],
-  }
-}
 
 function contextCustomer(): Customer {
   return {
@@ -37,7 +21,7 @@ function contextCustomer(): Customer {
 }
 
 test('Ver o recibo completo depois de confirmar @N04', async ({ app }) => {
-  // Arrange: Contexto, a rover of USD 60.00 for 2 days and valid data for "Ana Souza" / "ab12345"
+  // Arrange
   const rover = testRover('RVR-301', 'Rover Teste N04 A')
   const customer = contextCustomer()
 
@@ -97,6 +81,7 @@ test('Identificar o cliente como Piloto, sem e-mail e sem data de nascimento @N0
     await expect(app.kiosk.receiptPage.receipt).not.toContainText(customer.email)
 
     await expect(app.kiosk.receiptPage.receipt).not.toContainText(toDisplayDate(customer.birthDate))
+    await expect(app.kiosk.receiptPage.receipt).not.toContainText(customer.birthDate)
   } finally {
     await cleanRover(rover)
   }
@@ -109,7 +94,7 @@ const autoCloseExamples = [
 
 for (const example of autoCloseExamples) {
   test(`Encerrar o recibo automaticamente depois de 60 segundos | ${example.seconds} segundos @B2`, async ({ app, page }) => {
-    // Arrange: Contexto, then "Dado que estou vendo o recibo da minha reserva" (browser clock controlled)
+    // Arrange: receipt on screen, browser clock installed
     const rover = testRover(example.code, `Rover Teste B2 ${example.seconds}s`)
     const customer = contextCustomer()
 

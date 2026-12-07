@@ -27,7 +27,7 @@ export class DaysPage {
     }
 
     async chooseDays(days: number) {
-        // The radio is visually hidden and its label intercepts the click: click the option's label.
+        // The radio input is visually hidden; its label receives the click.
         await this.daysOptions.locator('label', { has: this.radioByDays(days) }).click()
     }
 

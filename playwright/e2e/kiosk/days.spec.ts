@@ -1,24 +1,10 @@
 import { test, expect } from '../../support'
 
-import { Rover } from '../../support/types'
 import { cleanAndInsertRover, cleanRover } from '../../support/db'
-
-function testRover(code: string, model: string): Rover {
-  return {
-    code,
-    model,
-    seats: 2,
-    rangeKm: 100,
-    maxSpeedKmh: 20,
-    pressurized: false,
-    dailyRate: 60.00,
-    description: 'Rover de teste da suíte automatizada.',
-    features: [],
-  }
-}
+import { testRover } from '../../support/helpers'
 
 test('Começar com 1 diária escolhida @N03', async ({ app }) => {
-  // Arrange: Contexto, a rover available with a daily rate of USD 60.00
+  // Arrange
   const rover = testRover('RVR-201', 'Rover Teste N03 A')
 
   try {

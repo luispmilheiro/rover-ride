@@ -3,23 +3,9 @@ import { faker } from '@faker-js/faker'
 
 import { Customer, Rover } from '../../support/types'
 import { cleanAndInsertRover, cleanRover, insertOrder } from '../../support/db'
-import { addDays, birthDateForAge, toDisplayDate } from '../../support/helpers'
+import { addDays, birthDateForAge, testRover, toDisplayDate } from '../../support/helpers'
 
 type Field = 'name' | 'email' | 'passport' | 'birthDate'
-
-function testRover(code: string, model: string): Rover {
-  return {
-    code,
-    model,
-    seats: 2,
-    rangeKm: 100,
-    maxSpeedKmh: 20,
-    pressurized: false,
-    dailyRate: 60.00,
-    description: 'Rover de teste da suíte automatizada.',
-    features: [],
-  }
-}
 
 function validCustomer(overrides: Partial<Customer> = {}): Customer {
   return {
@@ -31,7 +17,7 @@ function validCustomer(overrides: Partial<Customer> = {}): Customer {
   }
 }
 
-// Contexto: "Dado que escolhi um rover disponível e a quantidade de diárias" (1 diária).
+// Opens the booking form for the rover with 1 day selected.
 async function openBookingForm(app: App, rover: Rover): Promise<string> {
   const roverId = await cleanAndInsertRover(rover)
   await app.kiosk.catalogPage.go()
@@ -45,7 +31,7 @@ function fieldInput(app: App, field: Field) {
   return { name: booking.nameInput, email: booking.emailInput, passport: booking.passportInput, birthDate: booking.birthDateInput }[field]
 }
 
-// What the form shows for each value typed: passport in upper case, birth date as DD/MM/AAAA (RF-18).
+// Value displayed by the form: passport in upper case, birth date as DD/MM/YYYY (RF-18).
 function shownValue(customer: Customer, field: Field) {
   if (field === 'passport') return customer.passport.toUpperCase()
   if (field === 'birthDate') return /^\d{4}-\d{2}-\d{2}$/.test(customer.birthDate) ? toDisplayDate(customer.birthDate) : customer.birthDate
@@ -119,7 +105,7 @@ test('Idade mínima de 18 anos completos na data da reserva | completa 18 anos a
     await app.kiosk.bookingPage.fillCustomer(customer)
     await app.kiosk.bookingPage.confirm()
 
-    // Assert: refused, and informed that 18 complete years are required
+    // Assert
     await expectFieldIncorrect(app, 'birthDate', 'O piloto precisa ter 18 anos ou mais.')
     await expect(app.kiosk.receiptPage.title).toHaveCount(0)
   } finally {
@@ -159,7 +145,7 @@ test('Recusar data de nascimento no futuro @N07', async ({ app }) => {
     await app.kiosk.bookingPage.fillCustomer(customer)
     await app.kiosk.bookingPage.confirm()
 
-    // Assert: "not confirmed" is checked after the refusal is shown, so it cannot pass before the app answers
+    // Assert: the refusal is checked first, so the absence check runs after the app responds
     await expectFieldIncorrect(app, 'birthDate', 'O piloto precisa ter 18 anos ou mais.')
     await expect(app.kiosk.receiptPage.title).toHaveCount(0)
     await expectOtherFieldsKept(app, customer, ['birthDate'])
@@ -320,7 +306,7 @@ test('Recusar passaporte que já tem reserva confirmada @N08', async ({ app }) =
     await app.kiosk.bookingPage.fillCustomer(customer)
     await app.kiosk.bookingPage.confirm()
 
-    // Assert: "refused" is checked after the message is shown, so it cannot pass before the app answers
+    // Assert: the refusal is checked first, so the absence check runs after the app responds
     await expect(app.kiosk.bookingPage.orderError).toHaveText('Este passaporte já possui uma locação.')
     await expect(app.kiosk.receiptPage.title).toHaveCount(0)
     await expectOtherFieldsKept(app, customer, [])
