@@ -17,3 +17,6 @@ node_modules/
 
 # Playwright MCP (snapshots locais; as evidências ficam em output/)
 .playwright-mcp/
+
+# macOS
+.DS_Store

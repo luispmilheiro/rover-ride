@@ -1,0 +1,43 @@
+{
+  "skill_name": "qa-test-automation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Automatiza o @N06: idade mínima no limite. Cliente com 18 anos completos hoje confirma a reserva; com um dia a menos é recusado.",
+      "expected_output": "Lê docs/arquitetura.md (ou segue a arquitetura alvo), descobre a tela com o Playwright MCP usando um rover de teste, cria/reutiliza Page Objects via app.kiosk, prepara um rover próprio pelo banco com cleanAndInsertRover (Kysely), gera cliente com Faker no spec, usa birthDateForAge(18) e birthDateForAge(18) + 1 dia, escreve dois testes com @N06 no título, limpa a massa antes de agir, roda com --grep @N06 e entrega o resumo.",
+      "assertions": [
+        "Lê docs/arquitetura.md ou a arquitetura alvo da skill antes de escrever código",
+        "O spec fica em playwright/e2e/kiosk/, importa test e expect de ../../support e usa app.kiosk.* sem new XxxPage",
+        "Usa birthDateForAge, sem data de nascimento fixa",
+        "Os dois títulos contêm @N06",
+        "Usa rover de teste próprio limpo com cleanRover/cleanAndInsertRover, sem reservar rover do seed",
+        "Não usa waitForTimeout",
+        "O teste foi executado com --grep @N06 e o resultado informado é o observado"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Automatiza o @B1: depois de 75 s sem toque aparece 'Ainda está aí?' e, sem resposta em 15 s, o Kiosk volta ao início.",
+      "expected_output": "Usa page.clock.install() antes de abrir a página e avança o relógio com passSeconds de helpers.ts, como descrito em docs/arquitetura.md, em vez de esperar 90 s. Verifica o aviso, a volta ao início e, como contraprova, que o aviso não aparece antes de 75 s. Não usa waitForTimeout nem aumenta o timeout do teste.",
+      "assertions": [
+        "Instala o relógio antes do goto",
+        "Avança o tempo com page.clock em vez de esperar de verdade",
+        "Não usa waitForTimeout nem aumenta o timeout do teste",
+        "Verifica 'Ainda está aí?' e a volta ao início",
+        "O título contém @B1"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "O teste @N01 passa sozinho, mas falha quando roda com a suíte inteira.",
+      "expected_output": "Lê references/diagnostico-de-falhas.md, classifica como dados: rovers criados por outros testes mudam o catálogo. Confere a estratégia de catálogo em docs/arquitetura.md e, se não houver, pergunta antes de mudar. Não aumenta retries, não usa waitForTimeout e não altera a asserção para aceitar mais rovers.",
+      "assertions": [
+        "Classifica a causa como dados/isolamento, não como flake de UI",
+        "Consulta docs/arquitetura.md e pergunta se a estratégia de catálogo não estiver registrada",
+        "Não altera a asserção para o teste passar",
+        "Não aumenta retries nem usa waitForTimeout",
+        "Não apaga nem altera rovers do seed"
+      ]
+    }
+  ]
+}

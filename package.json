@@ -3,8 +3,12 @@
   "version": "1.0.0",
   "license": "MIT",
   "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11"
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1"
   },
   "scripts": {}
 }

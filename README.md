@@ -1,0 +1,58 @@
+# Rover Ride — testes do Kiosk
+
+Suíte de testes do **Rover Ride Kiosk**, o totem de locação de rovers na Lua, feita no desafio final do Método ADT.
+
+| Pasta | Conteúdo |
+|---|---|
+| `docs/kiosk/` | Especificação em Gherkin, uma funcionalidade por arquivo, e as lacunas dos requisitos no `README.md` |
+| `output/` | Execução com IA (Playwright MCP): relatórios e evidências |
+| `playwright/` | Suíte automatizada (Playwright + TypeScript) |
+| `docs/arquitetura.md` | Estrutura da suíte e decisões de automação |
+
+## Pré-requisitos
+
+- Node.js 24 e Yarn
+- O Kiosk rodando (por padrão em `http://localhost:3000`)
+- Acesso ao banco PostgreSQL (Supabase) do Kiosk: os testes criam e apagam a própria massa
+
+## Instalação
+
+```bash
+yarn install
+npx playwright install chromium
+cp .env.example .env
+```
+
+Preencha o `.env`:
+
+| Variável | Valor |
+|---|---|
+| `BASE_URL` | Endereço do Kiosk (padrão `http://localhost:3000`) |
+| `DATABASE_URL` | String de conexão do Session pooler do Supabase |
+
+O `.env` fica fora do Git. Nunca versione a string de conexão.
+
+## Como rodar
+
+```bash
+npx playwright test                    # suíte inteira
+npx playwright test --grep @N07        # um item da cobertura (N01 a N12, B1 a B3)
+npx playwright test playwright/e2e/kiosk/lookup.spec.ts
+npx playwright test --list             # lista os testes sem executar
+npx playwright show-report             # abre o relatório HTML da última execução
+```
+
+Cada teste prepara a massa no banco antes de agir e a apaga ao terminar. Ao fim da execução, o banco fica só com os 10 rovers do seed.
+
+## Cobertura
+
+Cada título de teste termina com a tag do item que cobre:
+
+| Tag | Spec | Funcionalidade |
+|---|---|---|
+| @N01, @N02, @N05 | `catalog.spec.ts` | Catálogo |
+| @N03 | `days.spec.ts` | Diárias |
+| @N06 a @N09 | `booking.spec.ts` | Dados e confirmação |
+| @N04, @B2 | `receipt.spec.ts` | Recibo |
+| @N10 a @N12, @B3 | `lookup.spec.ts` | Consulta |
+| @B1, @B2 | `inactivity.spec.ts` | Inatividade |
