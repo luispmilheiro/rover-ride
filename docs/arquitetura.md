@@ -139,6 +139,8 @@ Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pas
 | `BASE_URL` | `.env` local ou variável do CI | Endereço do Kiosk |
 | `DATABASE_URL` | `.env` local (fora do Git) ou segredo do CI | Conexão do Session pooler do Supabase |
 
+A mesma suíte roda local (`http://localhost:3000`) e contra o sandbox na Vercel (`https://rover-ride-olive.vercel.app`): só o `BASE_URL` muda. O app publicado usa o mesmo banco, então a massa preparada pelo `DATABASE_URL` vale para os dois ambientes.
+
 O `.env.example` traz só os nomes. Senha e string de conexão nunca entram no Git.
 
 ---

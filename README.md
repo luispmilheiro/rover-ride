@@ -42,6 +42,14 @@ npx playwright test --list             # lista os testes sem executar
 npx playwright show-report             # abre o relatório HTML da última execução
 ```
 
+### Contra o sandbox na Vercel
+
+O Kiosk também está publicado em <https://rover-ride-olive.vercel.app>, usando o mesmo banco. A mesma suíte roda lá, trocando só o `BASE_URL` (o valor passado no comando tem prioridade sobre o `.env`):
+
+```bash
+BASE_URL=https://rover-ride-olive.vercel.app npx playwright test
+```
+
 Cada teste prepara a massa no banco antes de agir e a apaga ao terminar. Ao fim da execução, o banco fica só com os 10 rovers do seed.
 
 ## Cobertura
