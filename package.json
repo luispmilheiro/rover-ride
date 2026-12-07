@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "license": "MIT",
   "devDependencies": {
+    "@estruyf/github-actions-reporter": "1.14.0",
     "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",

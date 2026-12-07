@@ -8,6 +8,7 @@ Suíte de testes do **Rover Ride Kiosk**, o totem de locação de rovers na Lua,
 | `output/` | Execução com IA (Playwright MCP): relatórios e evidências |
 | `playwright/` | Suíte automatizada (Playwright + TypeScript) |
 | `docs/arquitetura.md` | Estrutura da suíte e decisões de automação |
+| `.github/workflows/tests.yml` | Testes contínuos no GitHub Actions |
 
 ## Pré-requisitos
 
@@ -63,6 +64,26 @@ Cada execução gera, fora do Git:
 | `test-results/` | Por teste: o trace e, quando falha, o screenshot e o `error-context.md` |
 
 Vídeo desligado. Para abrir o trace de um teste: `npx playwright show-trace test-results/<pasta-do-teste>/trace.zip`.
+
+## Testes contínuos
+
+O workflow `.github/workflows/tests.yml` roda a suíte inteira contra o sandbox na Vercel:
+
+| Quando | O que roda |
+|---|---|
+| Todo dia às 07:00 de Brasília | Regressão completa |
+| Sob demanda (aba *Actions* → **Testes contínuos** → **Run workflow**) | Regressão completa |
+| Push na `main` | Listagem dos testes e regressão completa |
+| Pull request | Só a listagem dos testes |
+
+O resumo dos testes aparece na página do job, e o relatório HTML, o JUnit, os traces e os screenshots ficam no artefato `playwright-regression-<n>`, publicado mesmo quando a suíte falha.
+
+Antes da primeira execução, cadastre em *Settings → Secrets and variables → Actions*:
+
+| Nome | Tipo | Valor |
+|---|---|---|
+| `BASE_URL` | Variable | URL do sandbox na Vercel |
+| `DATABASE_URL` | Secret | String do **Session pooler** do Supabase (a conexão direta não funciona no GitHub Actions, que não tem IPv6) |
 
 ## Cobertura
 

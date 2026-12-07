@@ -23,7 +23,8 @@ Este documento descreve a estrutura da suíte e registra as decisões tomadas ao
 
 ```plaintext
 rover-ride/
-├── .agents/skills/                  # skills usadas com a IA (design, execução, automação)
+├── .agents/skills/                  # skills usadas com a IA (design, execução, automação, testes contínuos)
+├── .github/workflows/tests.yml      # testes contínuos no GitHub Actions
 ├── docs/
 │   ├── arquitetura.md               # este documento
 │   ├── kiosk/                       # especificação em Gherkin (um arquivo por funcionalidade) + README com lacunas
@@ -134,7 +135,7 @@ Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pas
 - `testDir: './playwright/e2e'` e um project `kiosk` (`Desktop Chrome`, `testDir: './playwright/e2e/kiosk'`).
 - `baseURL` vem de `BASE_URL`, com `http://localhost:3000` como padrão. O `.env` é carregado com `process.loadEnvFile()` quando existe.
 - `fullyParallel: true`; `retries` e `workers` só mudam no CI.
-- **Relatórios:** `list` no terminal, HTML em `reports/html` (`open: 'never'`) e JUnit em `reports/junit.xml`. `reports/` e `test-results/` ficam fora do Git.
+- **Relatórios:** `list` no terminal, HTML em `reports/html` (`open: 'never'`), JUnit em `reports/junit.xml` e, só no GitHub Actions, o resumo dos testes na página do job (`@estruyf/github-actions-reporter`, versão fixa). `reports/` e `test-results/` ficam fora do Git.
 - **Evidências:** `trace: 'on'` (todo teste, passe ou falhe), `screenshot: 'only-on-failure'` (toda falha) e `video: 'off'`.
 - **Título único depois de virar nome de pasta:** o Playwright grava as evidências numa pasta nomeada pelo título, e na conversão os espaços somem. Por isso as linhas de Exemplos que só diferem por espaços nas pontas levam "(com espaços nas pontas)" no título (N10); sem isso, a evidência de um teste sobrescreveria a do outro.
 
@@ -146,6 +147,8 @@ Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pas
 A mesma suíte roda local (`http://localhost:3000`) e contra o sandbox na Vercel (`https://rover-ride-olive.vercel.app`): só o `BASE_URL` muda. O app publicado usa o mesmo banco, então a massa preparada pelo `DATABASE_URL` vale para os dois ambientes.
 
 O `.env.example` traz só os nomes. Senha e string de conexão nunca entram no Git.
+
+**Testes contínuos (`.github/workflows/tests.yml`):** a suíte inteira roda contra o sandbox todo dia às 07:00 de Brasília, sob demanda e em cada push na `main`; pull request só lista os testes. O `BASE_URL` é uma Variable e o `DATABASE_URL` um Secret do GitHub. A regressão roda uma de cada vez (`concurrency` sem cancelamento), porque duas execuções simultâneas colidiriam nos códigos de rover fixos (decisão 2), e cancelar uma execução no meio pularia o `finally` dos testes. O relatório, o JUnit e o `test-results/` são publicados como artefato mesmo quando a suíte falha.
 
 ---
 
