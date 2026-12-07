@@ -1,42 +1,21 @@
-import { test, expect } from '../../support'
-import { faker } from '@faker-js/faker'
+import { test, expect, TestData } from '../../support'
 
 import { Order, OrderStatus, Rover } from '../../support/types'
-import { cleanAndInsertRover, cleanRover, insertOrder } from '../../support/db'
-import { birthDateForAge, testRover } from '../../support/helpers'
+import { orderFor, testRover, validCustomer } from '../../support/factories'
 
 // Each test generates its own reservation code and passport, keeping the class of the
 // example in docs/kiosk/consulta.md (exact, lower case, padded with spaces or partial).
 
-function newReservationCode() {
-  return `LR-${faker.string.alphanumeric({ length: 6, casing: 'upper' })}`
-}
-
-function newPassport() {
-  return faker.string.alphanumeric({ length: 9, casing: 'upper' })
-}
-
+// 2-day reservation of a new customer, with a new code and passport.
 function reservation(roverId: string, rover: Rover, status: OrderStatus, overrides: Partial<Order> = {}): Order {
-  return {
-    reservationCode: newReservationCode(),
-    roverId,
-    customerName: faker.person.fullName(),
-    customerEmail: faker.internet.email().toLowerCase(),
-    customerPassport: newPassport(),
-    customerBirthDate: birthDateForAge(30),
-    daysCount: 2,
-    dailyRate: rover.dailyRate,
-    totalAmount: rover.dailyRate * 2,
-    status,
-    ...overrides,
-  }
+  return orderFor(roverId, rover, validCustomer(), { daysCount: 2, status, ...overrides })
 }
 
-// Inserts a confirmed reservation with a new code and passport.
-async function insertConfirmedReservation(rover: Rover): Promise<{ roverId: string, confirmed: Order }> {
-  const roverId = await cleanAndInsertRover(rover)
+// Inserts the test's rover and a confirmed reservation of it.
+async function insertConfirmedReservation(data: TestData, rover: Rover): Promise<{ roverId: string, confirmed: Order }> {
+  const roverId = await data.cleanAndInsertRover(rover)
   const confirmed = reservation(roverId, rover, 'confirmed')
-  await insertOrder(confirmed)
+  await data.insertOrder(confirmed)
   return { roverId, confirmed }
 }
 
@@ -52,103 +31,82 @@ const foundExamples: { term: string, by: 'code' | 'passport', transform: (value:
 ]
 
 for (const example of foundExamples) {
-  test(`Encontrar a reserva pelo código ou pelo passaporte | ${example.term} @N10`, async ({ app }) => {
+  test(`Encontrar a reserva pelo código ou pelo passaporte | ${example.term} @N10`, async ({ app, data }) => {
     // Arrange
     const rover = testRover(example.code, `Rover Teste N10 ${example.code}`)
+    const { confirmed } = await insertConfirmedReservation(data, rover)
+    const value = example.by === 'code' ? confirmed.reservationCode : confirmed.customerPassport
+    await app.kiosk.lookupPage.go()
 
-    try {
-      const { confirmed } = await insertConfirmedReservation(rover)
-      const value = example.by === 'code' ? confirmed.reservationCode : confirmed.customerPassport
-      await app.kiosk.lookupPage.go()
+    // Act
+    await app.kiosk.lookupPage.search(example.transform(value))
 
-      // Act
-      await app.kiosk.lookupPage.search(example.transform(value))
-
-      // Assert
-      await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
-    } finally {
-      await cleanRover(rover)
-    }
+    // Assert
+    await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
   })
 }
 
-test('Ver o recibo da reserva com o título "Sua reserva" @N10', async ({ app }) => {
+test('Ver o recibo da reserva com o título "Sua reserva" @N10', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-507', 'Rover Teste N10 Recibo')
+  const { confirmed } = await insertConfirmedReservation(data, rover)
+  await app.kiosk.lookupPage.go()
 
-  try {
-    const { confirmed } = await insertConfirmedReservation(rover)
-    await app.kiosk.lookupPage.go()
+  // Act
+  await app.kiosk.lookupPage.search(confirmed.reservationCode)
 
-    // Act
-    await app.kiosk.lookupPage.search(confirmed.reservationCode)
+  // Assert
+  await expect(app.kiosk.receiptPage.lookupTitle).toBeVisible()
 
-    // Assert
-    await expect(app.kiosk.receiptPage.lookupTitle).toBeVisible()
-
-    // Same content as the confirmation receipt (RF-26 to RF-29)
-    await expect(app.kiosk.receiptPage.createdAt).toHaveText(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)
-    await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
-    await expect(app.kiosk.receiptPage.roverModel).toHaveText(rover.model)
-    await expect(app.kiosk.receiptPage.roverCode).toHaveText(rover.code)
-    await expect(app.kiosk.receiptPage.receiptText('2 diárias × USD 60.00')).toBeVisible()
-    await expect(app.kiosk.receiptPage.total).toHaveText('USD 120.00')
-    await expect(app.kiosk.receiptPage.receiptText('Pagamento na retirada')).toBeVisible()
-    await expect(app.kiosk.receiptPage.receiptText('Piloto')).toBeVisible()
-    await expect(app.kiosk.receiptPage.customerName).toHaveText(confirmed.customerName)
-    await expect(app.kiosk.receiptPage.customerPassport).toHaveText(confirmed.customerPassport)
-    await expect(app.kiosk.receiptPage.receiptText('Apresente este código na retirada.')).toBeVisible()
-  } finally {
-    await cleanRover(rover)
-  }
+  // Same content as the confirmation receipt (RF-26 to RF-29)
+  await expect(app.kiosk.receiptPage.createdAt).toHaveText(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)
+  await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
+  await expect(app.kiosk.receiptPage.roverModel).toHaveText(rover.model)
+  await expect(app.kiosk.receiptPage.roverCode).toHaveText(rover.code)
+  await expect(app.kiosk.receiptPage.receiptText('2 diárias × USD 60.00')).toBeVisible()
+  await expect(app.kiosk.receiptPage.total).toHaveText('USD 120.00')
+  await expect(app.kiosk.receiptPage.receiptText('Pagamento na retirada')).toBeVisible()
+  await expect(app.kiosk.receiptPage.receiptText('Piloto')).toBeVisible()
+  await expect(app.kiosk.receiptPage.customerName).toHaveText(confirmed.customerName)
+  await expect(app.kiosk.receiptPage.customerPassport).toHaveText(confirmed.customerPassport)
+  await expect(app.kiosk.receiptPage.receiptText('Apresente este código na retirada.')).toBeVisible()
 })
 
-test('Dar prioridade ao código quando o termo corresponde a um código e a um passaporte @B3', async ({ app }) => {
+test('Dar prioridade ao código quando o termo corresponde a um código e a um passaporte @B3', async ({ app, data }) => {
   // Arrange: a second reservation whose passport equals the first reservation's code
   const rover = testRover('RVR-531', 'Rover Teste B3 A')
   const otherRover = testRover('RVR-532', 'Rover Teste B3 B')
+  const { confirmed } = await insertConfirmedReservation(data, rover)
+  const otherRoverId = await data.cleanAndInsertRover(otherRover)
+  const other = reservation(otherRoverId, otherRover, 'confirmed', { customerPassport: confirmed.reservationCode })
+  await data.insertOrder(other)
+  await app.kiosk.lookupPage.go()
 
-  try {
-    const { confirmed } = await insertConfirmedReservation(rover)
-    const otherRoverId = await cleanAndInsertRover(otherRover)
-    const other = reservation(otherRoverId, otherRover, 'confirmed', { customerPassport: confirmed.reservationCode })
-    await insertOrder(other)
-    await app.kiosk.lookupPage.go()
+  // Act
+  await app.kiosk.lookupPage.search(confirmed.reservationCode)
 
-    // Act
-    await app.kiosk.lookupPage.search(confirmed.reservationCode)
-
-    // Assert
-    await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
-    await expect(app.kiosk.receiptPage.receipt).not.toContainText(other.reservationCode)
-  } finally {
-    await cleanRover(rover)
-    await cleanRover(otherRover)
-  }
+  // Assert
+  await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
+  await expect(app.kiosk.receiptPage.receipt).not.toContainText(other.reservationCode)
 })
 
-test('Encontrar a reserva confirmada de um passaporte que também tem reserva cancelada @N11', async ({ app }) => {
+test('Encontrar a reserva confirmada de um passaporte que também tem reserva cancelada @N11', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-511', 'Rover Teste N11 Confirmada e Cancelada')
+  const { roverId, confirmed } = await insertConfirmedReservation(data, rover)
+  await data.insertOrder(reservation(roverId, rover, 'cancelled', { customerPassport: confirmed.customerPassport }))
+  await app.kiosk.lookupPage.go()
 
-  try {
-    const { roverId, confirmed } = await insertConfirmedReservation(rover)
-    await insertOrder(reservation(roverId, rover, 'cancelled', { customerPassport: confirmed.customerPassport }))
-    await app.kiosk.lookupPage.go()
+  // Act
+  await app.kiosk.lookupPage.search(confirmed.customerPassport)
 
-    // Act
-    await app.kiosk.lookupPage.search(confirmed.customerPassport)
-
-    // Assert
-    await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.receiptPage.reservationCode).toHaveText(confirmed.reservationCode)
 })
 
 // ---- Busca sem resultado ----
 
-const notFoundExamples: { term: string, kind: string, code: string, build: (data: { confirmed: Order, cancelled: Order }) => string }[] = [
+const notFoundExamples: { term: string, kind: string, code: string, build: (orders: { confirmed: Order, cancelled: Order }) => string }[] = [
   { term: '"LR-1A2B3C"', kind: 'código de reserva cancelada', code: 'RVR-512', build: ({ cancelled }) => cancelled.reservationCode },
   { term: '"CD67890"', kind: 'passaporte que só tem reserva cancelada', code: 'RVR-513', build: ({ cancelled }) => cancelled.customerPassport },
   { term: '"LR-7D2X"', kind: 'parte de um código', code: 'RVR-514', build: ({ confirmed }) => confirmed.reservationCode.slice(0, 7) },
@@ -157,24 +115,19 @@ const notFoundExamples: { term: string, kind: string, code: string, build: (data
 ]
 
 for (const example of notFoundExamples) {
-  test(`Não encontrar reserva cancelada, inexistente ou com valor parcial | ${example.term} (${example.kind}) @N11`, async ({ app }) => {
+  test(`Não encontrar reserva cancelada, inexistente ou com valor parcial | ${example.term} (${example.kind}) @N11`, async ({ app, data }) => {
     // Arrange: a confirmed reservation and a cancelled one with another passport
     const rover = testRover(example.code, `Rover Teste N11 ${example.code}`)
+    const { roverId, confirmed } = await insertConfirmedReservation(data, rover)
+    const cancelled = reservation(roverId, rover, 'cancelled')
+    await data.insertOrder(cancelled)
+    await app.kiosk.lookupPage.go()
 
-    try {
-      const { roverId, confirmed } = await insertConfirmedReservation(rover)
-      const cancelled = reservation(roverId, rover, 'cancelled')
-      await insertOrder(cancelled)
-      await app.kiosk.lookupPage.go()
+    // Act
+    await app.kiosk.lookupPage.search(example.build({ confirmed, cancelled }))
 
-      // Act
-      await app.kiosk.lookupPage.search(example.build({ confirmed, cancelled }))
-
-      // Assert
-      await expect(app.kiosk.lookupPage.message).toHaveText('Nenhuma reserva encontrada')
-    } finally {
-      await cleanRover(rover)
-    }
+    // Assert
+    await expect(app.kiosk.lookupPage.message).toHaveText('Nenhuma reserva encontrada')
   })
 }
 
@@ -186,23 +139,18 @@ const emptyExamples = [
 ]
 
 for (const example of emptyExamples) {
-  test(`Exigir o termo de busca antes de consultar | ${example.label} @N12`, async ({ app }) => {
+  test(`Exigir o termo de busca antes de consultar | ${example.label} @N12`, async ({ app, data }) => {
     // Arrange
     const rover = testRover(example.code, `Rover Teste N12 ${example.code}`)
+    await insertConfirmedReservation(data, rover)
+    await app.kiosk.lookupPage.go()
 
-    try {
-      await insertConfirmedReservation(rover)
-      await app.kiosk.lookupPage.go()
+    // Act
+    await app.kiosk.lookupPage.search(example.term)
 
-      // Act
-      await app.kiosk.lookupPage.search(example.term)
-
-      // Assert
-      await expect(app.kiosk.lookupPage.message).toHaveText('Informe o passaporte ou o código da reserva')
-      // A submitted search adds the term to the URL (/lookup?reservation_code=...)
-      await expect(app.kiosk.lookupPage.page).toHaveURL(/\/lookup$/)
-    } finally {
-      await cleanRover(rover)
-    }
+    // Assert
+    await expect(app.kiosk.lookupPage.message).toHaveText('Informe o passaporte ou o código da reserva')
+    // A submitted search adds the term to the URL (/lookup?reservation_code=...)
+    await expect(app.kiosk.lookupPage.page).toHaveURL(/\/lookup$/)
   })
 }

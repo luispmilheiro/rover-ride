@@ -7,6 +7,7 @@ import { BookingPage } from './pages/kiosk/booking.page'
 import { ReceiptPage } from './pages/kiosk/receipt.page'
 import { LookupPage } from './pages/kiosk/lookup.page'
 import { IdleDialog } from './pages/kiosk/idle-dialog'
+import { TestData } from './data'
 
 const createApp = (page: Page) => ({
   kiosk: {
@@ -22,10 +23,18 @@ const createApp = (page: Page) => ({
 
 export type App = ReturnType<typeof createApp>
 
-export const test = base.extend<{ app: App }>({
+export const test = base.extend<{ app: App, data: TestData }>({
   app: async ({ page }, use) => {
     await use(createApp(page))
+  },
+  // Test data lifecycle: the test inserts through `data`; the teardown after `use`
+  // removes it whether the test passed or failed.
+  data: async ({}, use) => {
+    const data = new TestData()
+    await use(data)
+    await data.cleanAll()
   },
 })
 
 export { expect }
+export type { TestData }

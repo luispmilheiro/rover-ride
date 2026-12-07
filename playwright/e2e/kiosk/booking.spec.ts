@@ -2,28 +2,16 @@ import { test, expect, App } from '../../support'
 import { faker } from '@faker-js/faker'
 
 import { Customer, Rover } from '../../support/types'
-import { cleanAndInsertRover, cleanRover, insertOrder } from '../../support/db'
-import { addDays, birthDateForAge, testRover, toDisplayDate } from '../../support/helpers'
+import { addDays, birthDateForAge, toDisplayDate } from '../../support/helpers'
+import { orderFor, testRover, validCustomer } from '../../support/factories'
 
 type Field = 'name' | 'email' | 'passport' | 'birthDate'
 
-function validCustomer(overrides: Partial<Customer> = {}): Customer {
-  return {
-    name: faker.person.fullName(),
-    email: faker.internet.email().toLowerCase(),
-    passport: faker.string.alphanumeric({ length: 9, casing: 'upper' }),
-    birthDate: birthDateForAge(30),
-    ...overrides,
-  }
-}
-
 // Opens the booking form for the rover with 1 day selected.
-async function openBookingForm(app: App, rover: Rover): Promise<string> {
-  const roverId = await cleanAndInsertRover(rover)
+async function openBookingForm(app: App, rover: Rover) {
   await app.kiosk.catalogPage.go()
   await app.kiosk.catalogPage.selectRover(rover.model)
   await app.kiosk.daysPage.continue()
-  return roverId
 }
 
 function fieldInput(app: App, field: Field) {
@@ -52,106 +40,86 @@ async function expectOtherFieldsKept(app: App, customer: Customer, except: Field
 
 // ---- Caminho principal ----
 
-test('Confirmar a reserva com dados válidos @N07', async ({ app }) => {
+test('Confirmar a reserva com dados válidos @N07', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-401', 'Rover Teste N07 Valido')
   const customer = validCustomer()
+  await data.cleanAndInsertRover(rover)
+  await openBookingForm(app, rover)
 
-  try {
-    await openBookingForm(app, rover)
+  // Act
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await app.kiosk.bookingPage.confirm()
 
-    // Act
-    await app.kiosk.bookingPage.fillCustomer(customer)
-    await app.kiosk.bookingPage.confirm()
-
-    // Assert
-    await expect(app.kiosk.receiptPage.title).toBeVisible()
-    await expect(app.kiosk.receiptPage.receipt).toBeVisible()
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.receiptPage.title).toBeVisible()
+  await expect(app.kiosk.receiptPage.receipt).toBeVisible()
 })
 
 // ---- Idade mínima ----
 
-test('Idade mínima de 18 anos completos na data da reserva | completa 18 anos hoje @N06', async ({ app }) => {
+test('Idade mínima de 18 anos completos na data da reserva | completa 18 anos hoje @N06', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-418', 'Rover Teste N06 Hoje')
   const customer = validCustomer({ birthDate: birthDateForAge(18) })
+  await data.cleanAndInsertRover(rover)
+  await openBookingForm(app, rover)
 
-  try {
-    await openBookingForm(app, rover)
+  // Act
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await app.kiosk.bookingPage.confirm()
 
-    // Act
-    await app.kiosk.bookingPage.fillCustomer(customer)
-    await app.kiosk.bookingPage.confirm()
-
-    // Assert
-    await expect(app.kiosk.receiptPage.title).toBeVisible()
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.receiptPage.title).toBeVisible()
 })
 
-test('Idade mínima de 18 anos completos na data da reserva | completa 18 anos amanhã @N06', async ({ app }) => {
+test('Idade mínima de 18 anos completos na data da reserva | completa 18 anos amanhã @N06', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-419', 'Rover Teste N06 Amanha')
   const customer = validCustomer({ birthDate: addDays(birthDateForAge(18), 1) })
+  await data.cleanAndInsertRover(rover)
+  await openBookingForm(app, rover)
 
-  try {
-    await openBookingForm(app, rover)
+  // Act
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await app.kiosk.bookingPage.confirm()
 
-    // Act
-    await app.kiosk.bookingPage.fillCustomer(customer)
-    await app.kiosk.bookingPage.confirm()
-
-    // Assert
-    await expectFieldIncorrect(app, 'birthDate', 'O piloto precisa ter 18 anos ou mais.')
-    await expect(app.kiosk.receiptPage.title).toHaveCount(0)
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expectFieldIncorrect(app, 'birthDate', 'O piloto precisa ter 18 anos ou mais.')
+  await expect(app.kiosk.receiptPage.title).toHaveCount(0)
 })
 
-test('Recusar data de nascimento inexistente @N07', async ({ app }) => {
+test('Recusar data de nascimento inexistente @N07', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-412', 'Rover Teste N07 Data Inexistente')
   const customer = validCustomer({ birthDate: '31/02/1990' })
+  await data.cleanAndInsertRover(rover)
+  await openBookingForm(app, rover)
 
-  try {
-    await openBookingForm(app, rover)
+  // Act
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await app.kiosk.bookingPage.confirm()
 
-    // Act
-    await app.kiosk.bookingPage.fillCustomer(customer)
-    await app.kiosk.bookingPage.confirm()
-
-    // Assert
-    await expectFieldIncorrect(app, 'birthDate', 'Informe uma data de nascimento válida')
-    await expectOtherFieldsKept(app, customer, ['birthDate'])
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expectFieldIncorrect(app, 'birthDate', 'Informe uma data de nascimento válida')
+  await expectOtherFieldsKept(app, customer, ['birthDate'])
 })
 
-test('Recusar data de nascimento no futuro @N07', async ({ app }) => {
+test('Recusar data de nascimento no futuro @N07', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-413', 'Rover Teste N07 Data Futura')
   const customer = validCustomer({ birthDate: birthDateForAge(-1) })
+  await data.cleanAndInsertRover(rover)
+  await openBookingForm(app, rover)
 
-  try {
-    await openBookingForm(app, rover)
+  // Act
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await app.kiosk.bookingPage.confirm()
 
-    // Act
-    await app.kiosk.bookingPage.fillCustomer(customer)
-    await app.kiosk.bookingPage.confirm()
-
-    // Assert: the refusal is checked first, so the absence check runs after the app responds
-    await expectFieldIncorrect(app, 'birthDate', 'O piloto precisa ter 18 anos ou mais.')
-    await expect(app.kiosk.receiptPage.title).toHaveCount(0)
-    await expectOtherFieldsKept(app, customer, ['birthDate'])
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert: the refusal is checked first, so the absence check runs after the app responds
+  await expectFieldIncorrect(app, 'birthDate', 'O piloto precisa ter 18 anos ou mais.')
+  await expect(app.kiosk.receiptPage.title).toHaveCount(0)
+  await expectOtherFieldsKept(app, customer, ['birthDate'])
 })
 
 // ---- Validação dos dados ----
@@ -164,24 +132,20 @@ const requiredExamples: { label: string, field: Field, code: string, message: st
 ]
 
 for (const example of requiredExamples) {
-  test(`Exigir todos os dados do cliente | ${example.label} @N07`, async ({ app }) => {
+  test(`Exigir todos os dados do cliente | ${example.label} @N07`, async ({ app, data }) => {
     // Arrange
     const rover = testRover(example.code, `Rover Teste N07 Obrigatorio ${example.field}`)
     const customer = validCustomer({ [example.field]: '' })
+    await data.cleanAndInsertRover(rover)
+    await openBookingForm(app, rover)
 
-    try {
-      await openBookingForm(app, rover)
+    // Act
+    await app.kiosk.bookingPage.fillCustomer(customer)
+    await app.kiosk.bookingPage.confirm()
 
-      // Act
-      await app.kiosk.bookingPage.fillCustomer(customer)
-      await app.kiosk.bookingPage.confirm()
-
-      // Assert
-      await expectFieldIncorrect(app, example.field, example.message)
-      await expectOtherFieldsKept(app, customer, [example.field])
-    } finally {
-      await cleanRover(rover)
-    }
+    // Assert
+    await expectFieldIncorrect(app, example.field, example.message)
+    await expectOtherFieldsKept(app, customer, [example.field])
   })
 }
 
@@ -193,27 +157,23 @@ const nameExamples = [
 ]
 
 for (const example of nameExamples) {
-  test(`Tamanho do nome completo | ${example.size} caracteres @N07`, async ({ app }) => {
+  test(`Tamanho do nome completo | ${example.size} caracteres @N07`, async ({ app, data }) => {
     // Arrange
     const rover = testRover(example.code, `Rover Teste N07 Nome ${example.size}`)
     const customer = validCustomer({ name: 'A'.repeat(example.size) })
+    await data.cleanAndInsertRover(rover)
+    await openBookingForm(app, rover)
 
-    try {
-      await openBookingForm(app, rover)
+    // Act
+    await app.kiosk.bookingPage.fillCustomer(customer)
+    await app.kiosk.bookingPage.confirm()
 
-      // Act
-      await app.kiosk.bookingPage.fillCustomer(customer)
-      await app.kiosk.bookingPage.confirm()
-
-      // Assert
-      if (example.message) {
-        await expectFieldIncorrect(app, 'name', example.message)
-        await expectOtherFieldsKept(app, customer, ['name'])
-      } else {
-        await expect(app.kiosk.receiptPage.title).toBeVisible()
-      }
-    } finally {
-      await cleanRover(rover)
+    // Assert
+    if (example.message) {
+      await expectFieldIncorrect(app, 'name', example.message)
+      await expectOtherFieldsKept(app, customer, ['name'])
+    } else {
+      await expect(app.kiosk.receiptPage.title).toBeVisible()
     }
   })
 }
@@ -226,27 +186,23 @@ const passportExamples = [
 ]
 
 for (const example of passportExamples) {
-  test(`Tamanho do passaporte | ${example.size} caracteres @N07`, async ({ app }) => {
+  test(`Tamanho do passaporte | ${example.size} caracteres @N07`, async ({ app, data }) => {
     // Arrange
     const rover = testRover(example.code, `Rover Teste N07 Passaporte ${example.size}`)
     const customer = validCustomer({ passport: faker.string.alphanumeric({ length: example.size, casing: 'upper' }) })
+    await data.cleanAndInsertRover(rover)
+    await openBookingForm(app, rover)
 
-    try {
-      await openBookingForm(app, rover)
+    // Act
+    await app.kiosk.bookingPage.fillCustomer(customer)
+    await app.kiosk.bookingPage.confirm()
 
-      // Act
-      await app.kiosk.bookingPage.fillCustomer(customer)
-      await app.kiosk.bookingPage.confirm()
-
-      // Assert
-      if (example.message) {
-        await expectFieldIncorrect(app, 'passport', example.message)
-        await expectOtherFieldsKept(app, customer, ['passport'])
-      } else {
-        await expect(app.kiosk.receiptPage.title).toBeVisible()
-      }
-    } finally {
-      await cleanRover(rover)
+    // Assert
+    if (example.message) {
+      await expectFieldIncorrect(app, 'passport', example.message)
+      await expectOtherFieldsKept(app, customer, ['passport'])
+    } else {
+      await expect(app.kiosk.receiptPage.title).toBeVisible()
     }
   })
 }
@@ -257,96 +213,60 @@ const emailScenarios = [
 ]
 
 for (const scenario of emailScenarios) {
-  test(`${scenario.title} @N07`, async ({ app }) => {
+  test(`${scenario.title} @N07`, async ({ app, data }) => {
     // Arrange
     const rover = testRover(scenario.code, `Rover Teste N07 Email ${scenario.code}`)
     const customer = validCustomer({ email: scenario.email })
-
-    try {
-      await openBookingForm(app, rover)
-
-      // Act
-      await app.kiosk.bookingPage.fillCustomer(customer)
-      await app.kiosk.bookingPage.confirm()
-
-      // Assert
-      await expectFieldIncorrect(app, 'email', 'Informe um e-mail válido')
-      await expectOtherFieldsKept(app, customer, ['email'])
-    } finally {
-      await cleanRover(rover)
-    }
-  })
-}
-
-// ---- Condições da confirmação ----
-
-test('Recusar passaporte que já tem reserva confirmada @N08', async ({ app }) => {
-  // Arrange: the passport already has a confirmed reservation of another rover
-  const otherRover = testRover('RVR-481', 'Rover Teste N08 Ocupado')
-  const rover = testRover('RVR-482', 'Rover Teste N08')
-  const customer = validCustomer()
-
-  try {
-    const otherRoverId = await cleanAndInsertRover(otherRover)
-    await insertOrder({
-      reservationCode: `LR-${faker.string.alphanumeric({ length: 6, casing: 'upper' })}`,
-      roverId: otherRoverId,
-      customerName: customer.name,
-      customerEmail: customer.email,
-      customerPassport: customer.passport,
-      customerBirthDate: customer.birthDate,
-      daysCount: 1,
-      dailyRate: otherRover.dailyRate,
-      totalAmount: otherRover.dailyRate,
-      status: 'confirmed',
-    })
+    await data.cleanAndInsertRover(rover)
     await openBookingForm(app, rover)
 
     // Act
     await app.kiosk.bookingPage.fillCustomer(customer)
     await app.kiosk.bookingPage.confirm()
 
-    // Assert: the refusal is checked first, so the absence check runs after the app responds
-    await expect(app.kiosk.bookingPage.orderError).toHaveText('Este passaporte já possui uma locação.')
-    await expect(app.kiosk.receiptPage.title).toHaveCount(0)
-    await expectOtherFieldsKept(app, customer, [])
-  } finally {
-    await cleanRover(rover)
-    await cleanRover(otherRover)
-  }
+    // Assert
+    await expectFieldIncorrect(app, 'email', 'Informe um e-mail válido')
+    await expectOtherFieldsKept(app, customer, ['email'])
+  })
+}
+
+// ---- Condições da confirmação ----
+
+test('Recusar passaporte que já tem reserva confirmada @N08', async ({ app, data }) => {
+  // Arrange: the passport already has a confirmed reservation of another rover
+  const otherRover = testRover('RVR-481', 'Rover Teste N08 Ocupado')
+  const rover = testRover('RVR-482', 'Rover Teste N08')
+  const customer = validCustomer()
+  const otherRoverId = await data.cleanAndInsertRover(otherRover)
+  await data.insertOrder(orderFor(otherRoverId, otherRover, customer))
+  await data.cleanAndInsertRover(rover)
+  await openBookingForm(app, rover)
+
+  // Act
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await app.kiosk.bookingPage.confirm()
+
+  // Assert: the refusal is checked first, so the absence check runs after the app responds
+  await expect(app.kiosk.bookingPage.orderError).toHaveText('Este passaporte já possui uma locação.')
+  await expect(app.kiosk.receiptPage.title).toHaveCount(0)
+  await expectOtherFieldsKept(app, customer, [])
 })
 
-test('Recusar quando o rover é reservado por outra pessoa durante o preenchimento @N09', async ({ app }) => {
+test('Recusar quando o rover é reservado por outra pessoa durante o preenchimento @N09', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-491', 'Rover Teste N09')
   const customer = validCustomer()
   const otherPerson = validCustomer()
+  const roverId = await data.cleanAndInsertRover(rover)
+  await openBookingForm(app, rover)
 
-  try {
-    const roverId = await openBookingForm(app, rover)
+  // Act
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await data.insertOrder(orderFor(roverId, rover, otherPerson))
+  await app.kiosk.bookingPage.confirm()
 
-    // Act
-    await app.kiosk.bookingPage.fillCustomer(customer)
-    await insertOrder({
-      reservationCode: `LR-${faker.string.alphanumeric({ length: 6, casing: 'upper' })}`,
-      roverId,
-      customerName: otherPerson.name,
-      customerEmail: otherPerson.email,
-      customerPassport: otherPerson.passport,
-      customerBirthDate: otherPerson.birthDate,
-      daysCount: 1,
-      dailyRate: rover.dailyRate,
-      totalAmount: rover.dailyRate,
-      status: 'confirmed',
-    })
-    await app.kiosk.bookingPage.confirm()
-
-    // Assert
-    await expect(app.kiosk.bookingPage.orderError).toHaveText('Este rover está indisponível.')
-    await expect(app.kiosk.receiptPage.title).toHaveCount(0)
-    await expectOtherFieldsKept(app, customer, [])
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.bookingPage.orderError).toHaveText('Este rover está indisponível.')
+  await expect(app.kiosk.receiptPage.title).toHaveCount(0)
+  await expectOtherFieldsKept(app, customer, [])
 })
-

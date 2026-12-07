@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Uma regressão por vez: a suíte usa códigos de rover fixos no mesmo banco (docs/arquitetura.md, decisão 2).
-    # A próxima espera, sem cancelar a atual: cancelar no meio pula o finally dos testes e deixa massa no banco.
+    # A próxima espera, sem cancelar a atual: cancelar no meio interrompe o teardown da fixture de massa e deixa massa no banco.
     concurrency:
       group: regression
       cancel-in-progress: false

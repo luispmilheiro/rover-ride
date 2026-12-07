@@ -19,7 +19,7 @@ Esta skill vale **somente** para este projeto. Não invente pasta, fixture, loca
 2. `playwright.config.ts` — `testDir`, `baseURL`, projects, reporters.
 3. `playwright/support/index.ts` — registro real da fixture `{ app }`.
 4. Page Objects e specs **da funcionalidade** em `playwright/support/pages/kiosk/` e `playwright/e2e/kiosk/`.
-5. `playwright/support/db.ts`, `types.ts`, `helpers.ts` — funções e tipos de massa. **Nunca copie a connection string** para arquivos, resumo ou chat.
+5. `playwright/support/data.ts` (fixture `data`), `factories.ts`, `db.ts`, `types.ts`, `helpers.ts` — ciclo de vida, montagem, funções e tipos de massa. **Nunca copie a connection string** para arquivos, resumo ou chat.
 6. `docs/kiosk/<funcionalidade>.md` — os cenários. `docs/kiosk/README.md` — lacunas: cenário que depende de lacuna **não** é automatizado.
 7. `docs/schemas.md` — tabelas `rovers` e `orders`, para a massa. `docs/requirements.md` — só para entender o cenário, nunca para acrescentar verificação.
 
@@ -38,9 +38,11 @@ playwright/
 └── support/
     ├── pages/
     │   └── kiosk/                 # *.page.ts por tela; componentes sem .page (stepper.ts, idle-dialog.ts)
-    ├── db.ts                      # Kysely + pg; lê DATABASE_URL; funções agrupadas por tabela
+    ├── data.ts                    # TestData: massa do teste e limpeza no teardown da fixture { data }
+    ├── db.ts                      # Kysely + pg; lê DATABASE_URL; funções agrupadas por tabela (usadas só por data.ts)
+    ├── factories.ts               # testRover, validCustomer, orderFor: montagem da massa com Faker
     ├── helpers.ts                 # birthDateForAge, formatação de data
-    ├── index.ts                   # test.extend com a fixture { app } agrupada (app.kiosk.*)
+    ├── index.ts                   # test.extend com as fixtures { app } agrupada (app.kiosk.*) e { data }
     └── types.ts                   # tipos de Rover e Order
 ```
 
@@ -112,7 +114,7 @@ Apresente o resumo no formato de `assets/templates/resumo-da-automacao.md`.
 - **Arquivos:** páginas `*.page.ts`; componentes sem `.page` (ex.: `stepper.ts`, `idle-dialog.ts`).
 - **Locators, nesta ordem:** `getByRole` → `getByLabel` → `getByPlaceholder` → `getByTestId`. Evitar XPath, subida no DOM (`/..`) e classe CSS.
 - **Massa:** Kysely em `playwright/support/db.ts`, tabelas `rovers` e `orders` (`docs/schemas.md`), funções agrupadas por `// ---- rovers ----` e `// ---- orders ----` no padrão `cleanX` / `cleanAndInsertX` / `insertX` / `deleteX`. Toda reserva pertence a um rover: apague `orders` antes de `rovers`.
-- **Dados dinâmicos com Faker, direto no spec** (como `register.spec.ts` do Lunar Pass): nome, e-mail, passaporte e código de reserva exclusivos por teste. Sem camada de factories. Valores-limite (3/120, 5/30) são **literais calculados**, não aleatórios.
+- **Dados dinâmicos com Faker, pelas fábricas de `factories.ts`** (`validCustomer`, `orderFor`): nome, e-mail, passaporte e código de reserva exclusivos por teste. Faker direto no spec só para o campo em teste (ex.: passaporte com o tamanho do exemplo). Valores-limite (3/120, 5/30) são **literais calculados**, não aleatórios.
 - **Idade:** sempre `birthDateForAge(idade)` de `helpers.ts`. Nunca data de nascimento fixa.
 - **Comandos:**
   - Suíte: `npx playwright test` (ou `--project=kiosk`)

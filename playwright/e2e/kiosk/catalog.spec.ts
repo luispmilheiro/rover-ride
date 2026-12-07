@@ -1,9 +1,6 @@
 import { test, expect } from '../../support'
-import { faker } from '@faker-js/faker'
 
-import { Customer } from '../../support/types'
-import { cleanAndInsertRover, cleanRover, insertOrder, insertRover } from '../../support/db'
-import { birthDateForAge, testRover } from '../../support/helpers'
+import { orderFor, testRover, validCustomer } from '../../support/factories'
 
 // Seed rovers in the expected catalog order: daily rate ascending, ties by rover code.
 const seedModelsInOrder = [
@@ -18,15 +15,6 @@ const seedModelsInOrder = [
   'Selene LX',    // RVR-006, USD 68.00
   'Atlas XL',     // RVR-014, USD 70.00
 ]
-
-function testCustomer(): Customer {
-  return {
-    name: faker.person.fullName(),
-    email: faker.internet.email().toLowerCase(),
-    passport: faker.string.alphanumeric({ length: 9, casing: 'upper' }),
-    birthDate: birthDateForAge(30),
-  }
-}
 
 test('Ver todos os rovers em ordem crescente de diária @N01', async ({ app }) => {
   // Arrange: seed data only
@@ -47,85 +35,56 @@ test('Ver todos os rovers em ordem crescente de diária @N01', async ({ app }) =
   expect(rates).toEqual([...rates].sort((a, b) => a - b))
 })
 
-test('Desempatar pelo código do rover quando a diária é igual @N01', async ({ app }) => {
+test('Desempatar pelo código do rover quando a diária é igual @N01', async ({ app, data }) => {
   // Arrange: RVR-031 is inserted first and sorts first by model, so only the tie-break by code puts RVR-030 ahead
   const rover031 = testRover('RVR-031', 'Rover Teste N01 A', 58.00)
   const rover030 = testRover('RVR-030', 'Rover Teste N01 Z', 58.00)
+  await data.cleanAndInsertRover(rover031)
+  await data.cleanAndInsertRover(rover030)
 
-  try {
-    await cleanRover(rover030)
-    await cleanAndInsertRover(rover031)
-    await insertRover(rover030)
+  // Act
+  await app.kiosk.catalogPage.go()
 
-    // Act
-    await app.kiosk.catalogPage.go()
-
-    // Assert
-    await expect
-      .poll(async () => (await app.kiosk.catalogPage.roverModels.allTextContents()).filter((model) => model.startsWith('Rover Teste N01')))
-      .toEqual([rover030.model, rover031.model])
-  } finally {
-    await cleanRover(rover030)
-    await cleanRover(rover031)
-  }
+  // Assert
+  await expect
+    .poll(async () => (await app.kiosk.catalogPage.roverModels.allTextContents()).filter((model) => model.startsWith('Rover Teste N01')))
+    .toEqual([rover030.model, rover031.model])
 })
 
-test('Manter visível o rover com reserva confirmada, sem preço e sem seleção @N02', async ({ app }) => {
+test('Manter visível o rover com reserva confirmada, sem preço e sem seleção @N02', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-102', 'Rover Teste N02', 72.00)
-  const customer = testCustomer()
+  const roverId = await data.cleanAndInsertRover(rover)
+  await data.insertOrder(orderFor(roverId, rover, validCustomer()))
 
-  try {
-    const roverId = await cleanAndInsertRover(rover)
-    await insertOrder({
-      reservationCode: `LR-${faker.string.alphanumeric({ length: 6, casing: 'upper' })}`,
-      roverId,
-      customerName: customer.name,
-      customerEmail: customer.email,
-      customerPassport: customer.passport,
-      customerBirthDate: customer.birthDate,
-      daysCount: 1,
-      dailyRate: rover.dailyRate,
-      totalAmount: rover.dailyRate,
-      status: 'confirmed',
-    })
+  // Act
+  await app.kiosk.catalogPage.go()
 
-    // Act
-    await app.kiosk.catalogPage.go()
-
-    // Assert
-    await expect(app.kiosk.catalogPage.unavailableBadge(rover.model)).toBeVisible()
-    await expect(app.kiosk.catalogPage.dailyRate(rover.model)).toHaveCount(0)
-    await expect(app.kiosk.catalogPage.roverLink(rover.model)).toHaveCount(0)
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.catalogPage.unavailableBadge(rover.model)).toBeVisible()
+  await expect(app.kiosk.catalogPage.dailyRate(rover.model)).toHaveCount(0)
+  await expect(app.kiosk.catalogPage.roverLink(rover.model)).toHaveCount(0)
 })
 
-test('O rover fica indisponível depois da minha reserva @N05', async ({ app }) => {
+test('O rover fica indisponível depois da minha reserva @N05', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-105', 'Rover Teste N05', 74.00)
-  const customer = testCustomer()
+  const customer = validCustomer()
+  await data.cleanAndInsertRover(rover)
 
-  try {
-    await cleanAndInsertRover(rover)
+  // Booking confirmed through the UI; the data fixture also removes this order
+  await app.kiosk.homePage.go()
+  await app.kiosk.homePage.startRental()
+  await app.kiosk.catalogPage.selectRover(rover.model)
+  await app.kiosk.daysPage.continue()
+  await app.kiosk.bookingPage.fillCustomer(customer)
+  await app.kiosk.bookingPage.confirm()
+  await expect(app.kiosk.receiptPage.title).toBeVisible()
+  await app.kiosk.receiptPage.finish()
 
-    // Booking confirmed through the UI
-    await app.kiosk.homePage.go()
-    await app.kiosk.homePage.startRental()
-    await app.kiosk.catalogPage.selectRover(rover.model)
-    await app.kiosk.daysPage.continue()
-    await app.kiosk.bookingPage.fillCustomer(customer)
-    await app.kiosk.bookingPage.confirm()
-    await expect(app.kiosk.receiptPage.title).toBeVisible()
-    await app.kiosk.receiptPage.finish()
+  // Act
+  await app.kiosk.homePage.startRental()
 
-    // Act
-    await app.kiosk.homePage.startRental()
-
-    // Assert
-    await expect(app.kiosk.catalogPage.unavailableBadge(rover.model)).toBeVisible()
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.catalogPage.unavailableBadge(rover.model)).toBeVisible()
 })

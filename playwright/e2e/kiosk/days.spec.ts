@@ -1,46 +1,35 @@
 import { test, expect } from '../../support'
 
-import { cleanAndInsertRover, cleanRover } from '../../support/db'
-import { testRover } from '../../support/helpers'
+import { testRover } from '../../support/factories'
 
-test('Começar com 1 diária escolhida @N03', async ({ app }) => {
+test('Começar com 1 diária escolhida @N03', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-201', 'Rover Teste N03 A')
+  await data.cleanAndInsertRover(rover)
+  await app.kiosk.catalogPage.go()
 
-  try {
-    await cleanAndInsertRover(rover)
-    await app.kiosk.catalogPage.go()
+  // Act
+  await app.kiosk.catalogPage.selectRover(rover.model)
 
-    // Act
-    await app.kiosk.catalogPage.selectRover(rover.model)
-
-    // Assert
-    await expect(app.kiosk.daysPage.dayOption(1)).toBeChecked()
-    await expect(app.kiosk.daysPage.orderTotal).toHaveText('USD 60.00')
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.daysPage.dayOption(1)).toBeChecked()
+  await expect(app.kiosk.daysPage.orderTotal).toHaveText('USD 60.00')
 })
 
-test('Oferecer somente 1, 2 ou 3 diárias com o total de cada opção @N03', async ({ app }) => {
+test('Oferecer somente 1, 2 ou 3 diárias com o total de cada opção @N03', async ({ app, data }) => {
   // Arrange
   const rover = testRover('RVR-202', 'Rover Teste N03 B')
+  await data.cleanAndInsertRover(rover)
+  await app.kiosk.catalogPage.go()
 
-  try {
-    await cleanAndInsertRover(rover)
-    await app.kiosk.catalogPage.go()
+  // Act
+  await app.kiosk.catalogPage.selectRover(rover.model)
 
-    // Act
-    await app.kiosk.catalogPage.selectRover(rover.model)
-
-    // Assert
-    await expect(app.kiosk.daysPage.dayRadios).toHaveCount(3)
-    await expect(app.kiosk.daysPage.dayRadios.nth(0)).toHaveAccessibleName('1 diária USD 60.00')
-    await expect(app.kiosk.daysPage.dayRadios.nth(1)).toHaveAccessibleName('2 diárias USD 120.00')
-    await expect(app.kiosk.daysPage.dayRadios.nth(2)).toHaveAccessibleName('3 diárias USD 180.00')
-  } finally {
-    await cleanRover(rover)
-  }
+  // Assert
+  await expect(app.kiosk.daysPage.dayRadios).toHaveCount(3)
+  await expect(app.kiosk.daysPage.dayRadios.nth(0)).toHaveAccessibleName('1 diária USD 60.00')
+  await expect(app.kiosk.daysPage.dayRadios.nth(1)).toHaveAccessibleName('2 diárias USD 120.00')
+  await expect(app.kiosk.daysPage.dayRadios.nth(2)).toHaveAccessibleName('3 diárias USD 180.00')
 })
 
 const summaryExamples = [
@@ -50,23 +39,18 @@ const summaryExamples = [
 ]
 
 for (const example of summaryExamples) {
-  test(`Atualizar o resumo conforme a quantidade de diárias | ${example.days} diária(s) @N03`, async ({ app }) => {
+  test(`Atualizar o resumo conforme a quantidade de diárias | ${example.days} diária(s) @N03`, async ({ app, data }) => {
     // Arrange
     const rover = testRover(example.code, `Rover Teste N03 ${example.days}D`)
+    await data.cleanAndInsertRover(rover)
+    await app.kiosk.catalogPage.go()
+    await app.kiosk.catalogPage.selectRover(rover.model)
 
-    try {
-      await cleanAndInsertRover(rover)
-      await app.kiosk.catalogPage.go()
-      await app.kiosk.catalogPage.selectRover(rover.model)
+    // Act
+    await app.kiosk.daysPage.chooseDays(example.days)
 
-      // Act
-      await app.kiosk.daysPage.chooseDays(example.days)
-
-      // Assert
-      await expect(app.kiosk.daysPage.orderBreakdown).toHaveText(example.breakdown)
-      await expect(app.kiosk.daysPage.orderTotal).toHaveText(example.total)
-    } finally {
-      await cleanRover(rover)
-    }
+    // Assert
+    await expect(app.kiosk.daysPage.orderBreakdown).toHaveText(example.breakdown)
+    await expect(app.kiosk.daysPage.orderTotal).toHaveText(example.total)
   })
 }

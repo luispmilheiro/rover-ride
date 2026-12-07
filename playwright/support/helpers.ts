@@ -1,7 +1,5 @@
 import { Page, expect } from '@playwright/test'
 
-import { Rover } from './types'
-
 /**
  * Returns the birth date (YYYY-MM-DD) of a person who turns `age` today, in UTC.
  * On 29 February, falls back to 28 February when the birth year is not a leap year.
@@ -57,19 +55,4 @@ export async function waitForApp(page: Page) {
       return elements.length > 0 && elements.every((element) => Object.keys(element).some((key) => key.startsWith('__reactProps')))
     }), { message: 'A página não terminou de carregar.' })
     .toBe(true)
-}
-
-/** Rover created by a test; only the code, model and daily rate vary. */
-export function testRover(code: string, model: string, dailyRate = 60.00): Rover {
-  return {
-    code,
-    model,
-    seats: 2,
-    rangeKm: 100,
-    maxSpeedKmh: 20,
-    pressurized: false,
-    dailyRate,
-    description: 'Rover de teste da suíte automatizada.',
-    features: [],
-  }
 }

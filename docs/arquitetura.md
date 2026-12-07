@@ -10,9 +10,9 @@ Este documento descreve a estrutura da suíte e registra as decisões tomadas ao
 
 ## 1. Visão geral
 
-1. **Fixture `{ app }` injetada pela extensão do `test`.** Nenhum spec instancia Page Object. O `test` estendido em `playwright/support/index.ts` entrega `app.kiosk.*`, agrupado por módulo como no Lunar Pass.
+1. **Fixtures `{ app }` e `{ data }` injetadas pela extensão do `test`.** Nenhum spec instancia Page Object nem acessa o banco. O `test` estendido em `playwright/support/index.ts` entrega `app.kiosk.*`, agrupado por módulo como no Lunar Pass, e `data`, que cuida do ciclo de vida da massa.
 2. **Page Objects por tela e componente.** Cada tela do Kiosk tem um Page Object em `playwright/support/pages/kiosk/`. Componentes que aparecem sobre as telas (o aviso "Ainda está aí?") ficam no mesmo módulo, sem o sufixo `.page`.
-3. **Massa direto no banco, criada e apagada pelo próprio teste.** O Dado de cada cenário é preparado com Kysely em `playwright/support/db.ts`, conforme [`docs/schemas.md`](./schemas.md). O banco termina cada execução só com os 10 rovers do seed.
+3. **Massa direto no banco, com ciclo de vida na fixture `data`.** O teste declara o Dado do cenário (`data.cleanAndInsertRover`, `data.insertOrder`); a fixture registra o que foi criado e apaga tudo no teardown, passe ou falhe o teste. As consultas ficam em `playwright/support/db.ts` (Kysely), conforme [`docs/schemas.md`](./schemas.md). O banco termina cada execução só com os 10 rovers do seed.
 4. **Locators semânticos.** `getByRole` → `getByLabel` → `getByPlaceholder` → `getByTestId`. Sem XPath, subida no DOM ou classes CSS.
 5. **Testes independentes.** Cada teste roda sozinho, em qualquer ordem e em paralelo com os demais.
 6. **Sem espera fixa.** O Playwright espera nas ações e asserções. Os tempos de inatividade e do recibo são controlados com `page.clock`.
@@ -50,9 +50,11 @@ rover-ride/
 │       │       ├── receipt.page.ts  # recibo (confirmação e consulta)
 │       │       ├── lookup.page.ts   # consulta de reserva
 │       │       └── idle-dialog.ts   # aviso "Ainda está aí?"
-│       ├── db.ts                    # conexão Kysely e funções de massa por tabela
-│       ├── helpers.ts               # datas (idade, formato) e avanço do relógio
-│       ├── index.ts                 # test.extend com a fixture { app } (app.kiosk.*)
+│       ├── data.ts                  # TestData: massa do teste e limpeza no teardown da fixture { data }
+│       ├── db.ts                    # conexão Kysely e consultas por tabela (usadas só por data.ts)
+│       ├── factories.ts             # testRover, validCustomer, orderFor: montagem da massa
+│       ├── helpers.ts               # datas (idade, formato), avanço do relógio e espera do app
+│       ├── index.ts                 # test.extend com as fixtures { app } (app.kiosk.*) e { data }
 │       └── types.ts                 # Rover, Order, Customer
 ├── reports/                         # fora do Git: relatório HTML (html/) e JUnit (junit.xml)
 ├── .env.example                     # nomes das variáveis (sem valores)
@@ -65,7 +67,7 @@ rover-ride/
 
 ## 3. Camadas
 
-### 3.1. Fixture (`playwright/support/index.ts`)
+### 3.1. Fixtures (`playwright/support/index.ts`)
 
 ```typescript
 const createApp = (page: Page) => ({
@@ -82,14 +84,19 @@ const createApp = (page: Page) => ({
 
 export type App = ReturnType<typeof createApp>
 
-export const test = base.extend<{ app: App }>({
+export const test = base.extend<{ app: App, data: TestData }>({
   app: async ({ page }, use) => {
     await use(createApp(page))
+  },
+  data: async ({}, use) => {
+    const data = new TestData()
+    await use(data)
+    await data.cleanAll()
   },
 })
 ```
 
-Os specs importam `{ test, expect }` de `../../support` e consomem `app.kiosk.*`. O tipo `App` é exportado para as funções auxiliares dos specs.
+Os specs importam `{ test, expect }` de `../../support` e consomem `app.kiosk.*` e `data`. Os tipos `App` e `TestData` são exportados para as funções auxiliares dos specs. A fixture `data` tem escopo de teste: cada teste recebe a sua instância, e o código depois do `use` roda mesmo quando o teste falha (decisão 1).
 
 ### 3.2. Page Objects (`playwright/support/pages/kiosk/`)
 
@@ -100,9 +107,18 @@ Os specs importam `{ test, expect }` de `../../support` e consomem `app.kiosk.*`
 - Sem asserções de resultado nem dados de teste no Page Object; a única espera é o `waitForApp` do `go()` (decisão 11).
 - O recibo da confirmação e o da consulta são o mesmo componente na tela (mesmos identificadores, título "Reserva confirmada!" ou "Sua reserva"), por isso um só `ReceiptPage`.
 
-### 3.3. Massa de teste (`playwright/support/db.ts`)
+### 3.3. Massa de teste
 
-Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pass. A conexão é criada na primeira consulta (`db()`), e não na importação: `npx playwright test --list` carrega a suíte mesmo sem `DATABASE_URL`. Funções agrupadas por tabela:
+**Fixture `data` (`playwright/support/data.ts`).** É a única porta dos specs para o banco:
+
+| Método | Uso |
+|---|---|
+| `cleanAndInsertRover(rover)` | Registra o rover para a limpeza, apaga sobras de uma execução interrompida e o insere; devolve o `id` |
+| `insertOrder(order)` | Insere uma reserva de um rover inserido por `cleanAndInsertRover` no mesmo teste, que a apaga junto no fim; recusa, com erro, reserva de qualquer outro rover (do seed, por exemplo), que ficaria no banco |
+| `deleteOrdersByPassport(passport, roverCodes)` | Apaga as reservas de um passaporte fixado pelo cenário, só nos rovers de teste informados, antes de agir |
+| `cleanAll()` | Chamado pela fixture depois do teste: apaga cada rover registrado e suas reservas, inclusive as criadas pela UI |
+
+**Consultas (`playwright/support/db.ts`).** Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pass. A conexão é criada na primeira consulta (`db()`), e não na importação: `npx playwright test --list` carrega a suíte mesmo sem `DATABASE_URL`. Funções agrupadas por tabela:
 
 | Grupo | Função | Uso |
 |---|---|---|
@@ -110,13 +126,20 @@ Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pas
 | `rovers` | `cleanAndInsertRover(rover)` | Limpa e insere o rover do teste; devolve o `id` |
 | `rovers` | `insertRover(rover)` / `deleteRover(code)` | Insert e delete simples |
 | `orders` | `insertOrder(order)` | Reserva `confirmed` (rover indisponível, passaporte ocupado) ou `cancelled` |
-| `orders` | `deleteOrdersByPassport(passport, roverCodes)` | Apaga as reservas de um passaporte fixado pelo cenário, só nos rovers de teste informados, antes de agir |
+| `orders` | `deleteOrdersByPassport(passport, roverCodes)` | Apaga as reservas de um passaporte nos rovers informados |
+
+**Fábricas (`playwright/support/factories.ts`).** Montam os objetos da massa, sem tocar no banco:
+
+| Função | Uso |
+|---|---|
+| `testRover(code, model, dailyRate = 60)` | Rover de um teste, com o código fixo da spec (decisão 2); o resto dos campos é fixo |
+| `validCustomer(overrides)` | Cliente adulto com dados válidos do Faker; `overrides` define o campo em teste |
+| `orderFor(roverId, rover, customer, overrides)` | Reserva `confirmed` de 1 diária do rover para o cliente; `overrides` muda diárias, status ou outra coluna |
 
 ### 3.4. Helpers (`playwright/support/helpers.ts`)
 
 | Função | Uso |
 |---|---|
-| `testRover(code, model, dailyRate = 60)` | Rover de um teste, com o código fixo da spec (decisão 2); o resto dos campos é fixo |
 | `birthDateForAge(age)` | Data de nascimento (AAAA-MM-DD) de quem completa `age` anos hoje, com "hoje" em UTC (ver decisão 5) |
 | `addDays(isoDate, days)` | Desloca uma data; usado para "completa 18 anos amanhã" |
 | `toDisplayDate(isoDate)` | AAAA-MM-DD → DD/MM/AAAA, o formato do campo e do recibo (RF-18) |
@@ -128,7 +151,7 @@ Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pas
 - Um spec por arquivo de `docs/kiosk/`, um `test` por cenário e um por linha de Exemplos.
 - Título = nome do cenário (+ linha de Exemplos) + tag da cobertura, como `Tamanho do nome completo | 121 caracteres @N07`.
 - Estrutura AAA com os comentários `// Arrange`, `// Act`, `// Assert`; uma asserção para cada Então e cada E.
-- Dados que não estão em teste vêm do Faker, direto no spec. Valores-limite são montados com o tamanho exato (`'A'.repeat(120)`).
+- Dados que não estão em teste vêm do Faker, pelas fábricas de `factories.ts`. Valores-limite são montados com o tamanho exato (`'A'.repeat(120)`).
 
 ---
 
@@ -150,17 +173,23 @@ A mesma suíte roda local (`http://localhost:3000`) e contra o sandbox na Vercel
 
 O `.env.example` traz só os nomes. Senha e string de conexão nunca entram no Git.
 
-**Testes contínuos (`.github/workflows/tests.yml`):** a suíte inteira roda contra o sandbox todo dia às 07:00 de Brasília, sob demanda e em cada push na `main`; pull request só lista os testes. O `BASE_URL` é uma Variable e o `DATABASE_URL` um Secret do GitHub. A regressão roda uma de cada vez (`concurrency` sem cancelamento), porque duas execuções simultâneas colidiriam nos códigos de rover fixos (decisão 2), e cancelar uma execução no meio pularia o `finally` dos testes. O relatório, o JUnit e o `test-results/` são publicados como artefato mesmo quando a suíte falha.
+**Testes contínuos (`.github/workflows/tests.yml`):** a suíte inteira roda contra o sandbox todo dia às 07:00 de Brasília, sob demanda e em cada push na `main`; pull request só lista os testes. O `BASE_URL` é uma Variable e o `DATABASE_URL` um Secret do GitHub. A regressão roda uma de cada vez (`concurrency` sem cancelamento), porque duas execuções simultâneas colidiriam nos códigos de rover fixos (decisão 2), e cancelar uma execução no meio interromperia o teardown da fixture `data`. O relatório, o JUnit e o `test-results/` são publicados como artefato mesmo quando a suíte falha.
 
 ---
 
 ## 5. Decisões de arquitetura
 
-### 1. Limpeza antes e depois de cada teste
+### 1. Ciclo de vida da massa na fixture `data`
 
-O Lunar Pass limpa só antes de agir. Aqui cada teste limpa antes (`cleanAndInsertRover`) **e** depois, com `try/finally` dentro do próprio teste, porque a regra do desafio é "no banco, só a massa que o seu teste cria e apaga". Assim, o banco termina cada execução só com o seed, e o catálogo (inclusive na Vercel) não acumula rovers de teste.
+O Lunar Pass limpa só antes de agir. Aqui a massa é limpa antes **e** depois de cada teste, porque a regra do desafio é "no banco, só a massa que o seu teste cria e apaga". Assim, o banco termina cada execução só com o seed, e o catálogo (inclusive na Vercel) não acumula rovers de teste.
 
-Não se usa `afterEach` de arquivo: com `fullyParallel`, os testes de um arquivo rodam em workers diferentes, e um `afterEach` que limpasse a massa do arquivo apagaria o rover de outro teste em andamento.
+Quem cuida disso é a fixture `data`, não o teste:
+
+- **Antes:** `data.cleanAndInsertRover` apaga a sobra do mesmo código, deixada por uma execução interrompida, e só então insere.
+- **Depois:** o teardown da fixture (o código depois do `use`) apaga cada rover registrado e as reservas dele. O Playwright executa o teardown mesmo quando o teste falha ou estoura o tempo, então os specs não têm `try/finally`.
+- **Isolamento:** a fixture tem escopo de teste. Cada teste só registra e só apaga a própria massa, por isso testes em paralelo não interferem na limpeza uns dos outros.
+
+Não se usa `afterEach` de arquivo: com `fullyParallel`, os testes de um arquivo rodam em workers diferentes, e um `afterEach` que limpasse a massa do arquivo apagaria o rover de outro teste em andamento. A fixture resolve o mesmo problema sem esse risco, porque sabe exatamente o que o seu teste criou.
 
 ### 2. Rover próprio e faixa de códigos por spec
 
@@ -281,5 +310,5 @@ npx playwright show-report reports/html   # abre o relatório HTML
 1. Leia o cenário em `docs/kiosk/` e a tag na tabela de rastreabilidade. Cenário que depende de lacuna do README não é automatizado.
 2. Descubra a tela com o Playwright MCP e anote os elementos reais.
 3. Reutilize ou complete o Page Object da tela; tela nova entra em `pages/kiosk/` e no grupo `kiosk` de `createApp`.
-4. Prepare a massa com `db.ts`, com um rover da faixa de códigos do spec, e limpe antes e depois.
+4. Prepare a massa pela fixture `data` (`data.cleanAndInsertRover`, `data.insertOrder`), com um rover da faixa de códigos do spec montado por `testRover`. A limpeza é da fixture: não escreva `try/finally` nem chame `db.ts` no spec.
 5. Rode o teste sozinho, em série (`--repeat-each=3 --workers=1`) e junto com a suíte em paralelo, e faça a contraprova das asserções de ausência e de recusa.

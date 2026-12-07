@@ -1,6 +1,6 @@
 # Massa de teste (Rover Ride)
 
-A massa é preparada **direto no PostgreSQL via Kysely** (`playwright/support/db.ts`) e **limpa pelo próprio teste**. Não prepare estado navegando a UI quando a função de banco já cobre o **Dado**.
+A massa é preparada **direto no PostgreSQL via Kysely** (`playwright/support/db.ts`), sempre pela **fixture `data`** (`playwright/support/data.ts`), que a apaga no teardown. O spec nunca chama `db.ts` nem escreve `try/finally`. Não prepare estado navegando a UI quando a função de banco já cobre o **Dado**.
 
 ## Tabelas (`docs/schemas.md`)
 
@@ -27,12 +27,13 @@ Tipos `Rover` e `Order` em `types.ts`. Conexão por `process.env.DATABASE_URL`, 
 
 ## Isolamento
 
-1. **Dados exclusivos por teste.** Passaporte, e-mail e código de reserva via Faker, direto no spec. Rover de teste com código exclusivo (padrão `RVR-` + três dígitos ou mais), procurando antes os códigos já usados.
-2. **Estado conhecido antes de agir e massa apagada ao terminar:** `cleanRover` / `cleanAndInsertRover` no Arrange, como no Lunar Pass, e a limpeza ao fim do próprio teste, mesmo quando ele falha, conforme `docs/arquitetura.md`. Enquanto o teste roda, a massa dele aparece no catálogo: leve isso em conta em qualquer asserção sobre o catálogo inteiro.
-3. **Nunca reserve um rover do seed** (`RVR-001`… dos 10 iniciais) sem desfazer a reserva no fim. Prefira rover próprio. Nunca altere nem apague rovers do seed.
-4. **Catálogo compartilhado:** siga a estratégia registrada em `docs/arquitetura.md` (ponto 1 de "Decisões de arquitetura" em `SKILL.md`).
-5. **Concorrência (N09):** "outra pessoa reserva o rover enquanto eu preencho" = inserir a reserva `confirmed` pelo banco **depois** de abrir o formulário e **antes** de confirmar.
-6. Dados válidos para as regras que não estão em teste: nome de 3 a 120, passaporte de 5 a 30, e-mail válido, 18 anos ou mais.
+1. **Dados exclusivos por teste.** Passaporte, e-mail e código de reserva via Faker, pelas fábricas de `factories.ts` (`validCustomer`, `orderFor`). Rover de teste com código exclusivo (padrão `RVR-` + três dígitos ou mais), procurando antes os códigos já usados.
+2. **Reserva só em rover do próprio teste:** `data.insertOrder` recusa reserva cujo `roverId` não veio de `data.cleanAndInsertRover` no mesmo teste, porque a limpeza apaga as reservas pelo rover.
+3. **Estado conhecido antes de agir e massa apagada ao terminar:** `data.cleanAndInsertRover` limpa a sobra do código e insere no Arrange; o teardown da fixture `data` apaga o rover e as reservas dele ao fim, mesmo quando o teste falha, conforme `docs/arquitetura.md`. Monte os objetos com `factories.ts` (`testRover`, `validCustomer`, `orderFor`). Enquanto o teste roda, a massa dele aparece no catálogo: leve isso em conta em qualquer asserção sobre o catálogo inteiro.
+4. **Nunca reserve um rover do seed** (`RVR-001`… dos 10 iniciais) sem desfazer a reserva no fim. Prefira rover próprio. Nunca altere nem apague rovers do seed.
+5. **Catálogo compartilhado:** siga a estratégia registrada em `docs/arquitetura.md` (ponto 1 de "Decisões de arquitetura" em `SKILL.md`).
+6. **Concorrência (N09):** "outra pessoa reserva o rover enquanto eu preencho" = inserir a reserva `confirmed` pelo banco **depois** de abrir o formulário e **antes** de confirmar.
+7. Dados válidos para as regras que não estão em teste: nome de 3 a 120, passaporte de 5 a 30, e-mail válido, 18 anos ou mais.
 
 ## Datas e idade
 

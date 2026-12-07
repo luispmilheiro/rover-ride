@@ -51,7 +51,7 @@ O Kiosk também está publicado em <https://rover-ride-olive.vercel.app>, usando
 BASE_URL=https://rover-ride-olive.vercel.app npx playwright test
 ```
 
-Cada teste prepara a massa no banco antes de agir e a apaga ao terminar. Ao fim da execução, o banco fica só com os 10 rovers do seed.
+Cada teste declara a massa pela fixture `data`, que a prepara no banco antes de agir e a apaga ao terminar, mesmo quando o teste falha. Ao fim da execução, o banco fica só com os 10 rovers do seed.
 
 ## Relatórios e evidências
 
