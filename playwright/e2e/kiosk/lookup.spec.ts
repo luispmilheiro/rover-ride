@@ -60,10 +60,10 @@ async function insertConfirmedReservation(rover: Rover): Promise<{ roverId: stri
 const foundExamples: { term: string, by: 'code' | 'passport', transform: (value: string) => string, code: string }[] = [
   { term: '"LR-7D2X5Q"', by: 'code', transform: (v) => v, code: 'RVR-501' },
   { term: '"lr-7d2x5q"', by: 'code', transform: (v) => v.toLowerCase(), code: 'RVR-502' },
-  { term: '"  LR-7D2X5Q  "', by: 'code', transform: (v) => `  ${v}  `, code: 'RVR-503' },
+  { term: '"  LR-7D2X5Q  " (com espaços nas pontas)', by: 'code', transform: (v) => `  ${v}  `, code: 'RVR-503' },
   { term: '"AB12345"', by: 'passport', transform: (v) => v, code: 'RVR-504' },
   { term: '"ab12345"', by: 'passport', transform: (v) => v.toLowerCase(), code: 'RVR-505' },
-  { term: '"  AB12345  "', by: 'passport', transform: (v) => `  ${v}  `, code: 'RVR-506' },
+  { term: '"  AB12345  " (com espaços nas pontas)', by: 'passport', transform: (v) => `  ${v}  `, code: 'RVR-506' },
 ]
 
 for (const example of foundExamples) {

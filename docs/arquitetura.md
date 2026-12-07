@@ -53,6 +53,7 @@ rover-ride/
 │       ├── helpers.ts               # datas (idade, formato) e avanço do relógio
 │       ├── index.ts                 # test.extend com a fixture { app } (app.kiosk.*)
 │       └── types.ts                 # Rover, Order, Customer
+├── reports/                         # fora do Git: relatório HTML (html/) e JUnit (junit.xml)
 ├── .env.example                     # nomes das variáveis (sem valores)
 ├── playwright.config.ts
 ├── package.json
@@ -133,6 +134,9 @@ Conexão por `process.env.DATABASE_URL`, com `CamelCasePlugin` como no Lunar Pas
 - `testDir: './playwright/e2e'` e um project `kiosk` (`Desktop Chrome`, `testDir: './playwright/e2e/kiosk'`).
 - `baseURL` vem de `BASE_URL`, com `http://localhost:3000` como padrão. O `.env` é carregado com `process.loadEnvFile()` quando existe.
 - `fullyParallel: true`; `retries` e `workers` só mudam no CI.
+- **Relatórios:** `list` no terminal, HTML em `reports/html` (`open: 'never'`) e JUnit em `reports/junit.xml`. `reports/` e `test-results/` ficam fora do Git.
+- **Evidências:** `trace: 'on'` (todo teste, passe ou falhe), `screenshot: 'only-on-failure'` (toda falha) e `video: 'off'`.
+- **Título único depois de virar nome de pasta:** o Playwright grava as evidências numa pasta nomeada pelo título, e na conversão os espaços somem. Por isso as linhas de Exemplos que só diferem por espaços nas pontas levam "(com espaços nas pontas)" no título (N10); sem isso, a evidência de um teste sobrescreveria a do outro.
 
 | Variável | Onde fica | Para quê |
 |---|---|---|
@@ -254,6 +258,7 @@ npx playwright test --project=kiosk       # só o módulo kiosk
 npx playwright test --grep @N06           # um item da cobertura
 npx playwright test playwright/e2e/kiosk/booking.spec.ts
 npx playwright test --list                # carrega a suíte sem executar
+npx playwright show-report reports/html   # abre o relatório HTML
 ```
 
 ---

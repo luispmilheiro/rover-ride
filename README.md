@@ -39,7 +39,7 @@ npx playwright test                    # suíte inteira
 npx playwright test --grep @N07        # um item da cobertura (N01 a N12, B1 a B3)
 npx playwright test playwright/e2e/kiosk/lookup.spec.ts
 npx playwright test --list             # lista os testes sem executar
-npx playwright show-report             # abre o relatório HTML da última execução
+npx playwright show-report reports/html  # abre o relatório HTML da última execução
 ```
 
 ### Contra o sandbox na Vercel
@@ -51,6 +51,18 @@ BASE_URL=https://rover-ride-olive.vercel.app npx playwright test
 ```
 
 Cada teste prepara a massa no banco antes de agir e a apaga ao terminar. Ao fim da execução, o banco fica só com os 10 rovers do seed.
+
+## Relatórios e evidências
+
+Cada execução gera, fora do Git:
+
+| Onde | O quê |
+|---|---|
+| `reports/html/` | Relatório HTML, com o trace de cada teste |
+| `reports/junit.xml` | Relatório JUnit |
+| `test-results/` | Por teste: o trace e, quando falha, o screenshot e o `error-context.md` |
+
+Vídeo desligado. Para abrir o trace de um teste: `npx playwright show-trace test-results/<pasta-do-teste>/trace.zip`.
 
 ## Cobertura
 
